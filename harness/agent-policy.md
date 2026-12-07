@@ -7,7 +7,7 @@
 - Task ID 已分配即稳定，不复用或重定义；移除任务保留来源。执行 run 使用真实 UUID，显示别名不是证据身份。Task 计划估时 20–90 分钟，工作包通常 10–360 分钟，用于工作分解和成本计划，不是 Check 超时或发行使用者的追加审批项；执行时限须在本次工作包明确，不要求 Agent Session 保持相同时长。
 - 跨领域、多个主要文件归属、公共 contract 与多个消费者同步变化、独立验证环境，或预计超过原 Task 估时且可独立验收时拆 Task。实现与直接测试、同归属且连续的小工作同包。
 - 包含稳定 work_package_id、精确有序 Task IDs、目标、允许/禁止范围、上下文、逐 Task 产物及验收。共享 primary owner 与 contract，并行 ownership 不重叠。已派发 scope 不静默扩大；新独立结果分配新 ID 并记录 discovered_from，范围或验收变化递增 task_version。
-- DAG 使用真实 hard、soft、contract、discovered_from、supersedes 关系；soft 不阻 READY，hard 要求 PASS，contract 精确绑定唯一生产者的名称与版本及 PASS。阶段号不隐含依赖，集成依赖全部贡献者。
+- 执行 DAG 使用真实 hard、soft、contract 关系。soft 不阻 READY，hard 要求 PASS，contract 精确绑定唯一生产者的名称与版本及 PASS。阶段号不隐含依赖，集成依赖全部贡献者。discovered_from 和 supersedes 记录来由与替代。采纳和停用按[需求收件规则](task-writing.md#13-从-codex-登记需求)。
 - Task 的 BLOCKED 只沿真实 hard／contract 依赖传播，不按阶段号或单个 Goal 的显示状态扩大停工。类别负责人隔离受阻部分，先完成其余已授权可推进事项；可修复的实现、测试、验证、材料、环境与排程问题由其自行组织定位、修复、合规接手和复验，持续承担交付责任直到真正独立验收成功。阶段 FAIL／BLOCKED 通报不是完成交付，不将收尾退回总控后停工；同一实现者的返工或时间预算耗尽须在类别内按本页接手，不机械重置。仅在缺少必需授权、不可得输入或外部恢复且合理授权路径确实穷尽时，报告具体外部阻塞与所需决定，同时继续其他可做工作；总控负责协调和整体推进。仍遵守原生状态和工作包时限，不无限无证据重试，不为成功伪造 PASS、改变 Goal 状态、降低标准或越权。
 - change_version 的 patch 只澄清，minor 增加范围、证据或验收，major 改变目标、归属边界或 contract；版本不授予历史兼容。公共 contract 变更串行，先完整列出消费者并同步最新逻辑，涉及结构时重建重导并说明恢复边界。
 - 架构、contract、安全、数据、成本的重要决定在 OpenSpec 记录唯一结论、取舍及可观察重新评估条件；阶段 Gate 或改变用户已批范围/产品行为先由用户确认。

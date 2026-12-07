@@ -507,7 +507,7 @@ workstreams:
         priority: P1
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/workflow-information/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 30
         kind: implementation
         lifecycle_state: READY
@@ -534,7 +534,7 @@ workstreams:
         priority: P1
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/workflow-information/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -569,7 +569,7 @@ workstreams:
         priority: P1
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/workflow-information/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -608,7 +608,7 @@ workstreams:
         priority: P1
         task_version: 2
         change_version: 2.0.0
-        task_source: openspec/changes/test-proof-efficiency/tasks.md
+        task_source: planning/workstreams.yaml
         kind: implementation
         lifecycle_state: READY
         estimated_minutes: 75
@@ -649,7 +649,7 @@ workstreams:
         priority: P1
         task_version: 2
         change_version: 2.0.0
-        task_source: openspec/changes/test-proof-efficiency/tasks.md
+        task_source: planning/workstreams.yaml
         kind: implementation
         lifecycle_state: READY
         estimated_minutes: 75
@@ -694,7 +694,7 @@ workstreams:
         priority: P1
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/test-proof-efficiency/tasks.md
+        task_source: planning/workstreams.yaml
         kind: implementation
         lifecycle_state: READY
         estimated_minutes: 20
@@ -733,7 +733,7 @@ workstreams:
         priority: P1
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/test-proof-efficiency/tasks.md
+        task_source: planning/workstreams.yaml
         kind: implementation
         lifecycle_state: READY
         estimated_minutes: 20
@@ -772,7 +772,7 @@ workstreams:
         priority: P1
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/test-proof-efficiency/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 35
         kind: implementation
         lifecycle_state: READY
@@ -821,7 +821,7 @@ workstreams:
         priority: P1
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/goal-handoff-control/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 20
         kind: implementation
         lifecycle_state: READY
@@ -860,7 +860,7 @@ workstreams:
         priority: P1
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/test-proof-efficiency/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -898,7 +898,7 @@ workstreams:
         priority: P1
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/test-proof-efficiency/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 25
         kind: implementation
         lifecycle_state: READY
@@ -934,7 +934,7 @@ workstreams:
         priority: P1
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/test-proof-efficiency/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 35
         kind: implementation
         lifecycle_state: READY
@@ -974,7 +974,7 @@ workstreams:
         priority: P1
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/test-proof-efficiency/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 65
         kind: implementation
         lifecycle_state: READY
@@ -1006,7 +1006,7 @@ workstreams:
         priority: P1
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/test-proof-efficiency/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 80
         kind: implementation
         lifecycle_state: READY
@@ -1043,7 +1043,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/agent-execution-target/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: implementation
         lifecycle_state: READY
@@ -1074,7 +1074,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-container-release/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -1107,7 +1107,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/agent-execution-target/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: validation
         lifecycle_state: READY
@@ -1135,7 +1135,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-container-release/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: implementation
         lifecycle_state: READY
@@ -1171,7 +1171,7 @@ workstreams:
         priority: P0
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/single-container-release/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: implementation
         lifecycle_state: READY
@@ -1205,7 +1205,7 @@ workstreams:
         priority: P0
         task_version: 3
         change_version: 1.1.0
-        task_source: openspec/changes/single-container-release/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: implementation
         lifecycle_state: READY
@@ -1241,7 +1241,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-container-transport-counter/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 30
         kind: implementation
         lifecycle_state: READY
@@ -1272,7 +1272,7 @@ workstreams:
         priority: P0
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/single-approval-release/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: implementation
         lifecycle_state: READY
@@ -1309,7 +1309,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-approval-release/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -1338,7 +1338,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-approval-release/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: implementation
         lifecycle_state: READY
@@ -1367,7 +1367,7 @@ workstreams:
         priority: P0
         task_version: 3
         change_version: 1.2.0
-        task_source: openspec/changes/single-container-image-label-contract/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -1417,7 +1417,7 @@ workstreams:
         priority: P0
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/single-container-image-label-contract/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -1446,7 +1446,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-container-image-label-contract/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -1475,7 +1475,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-container-image-label-contract/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -1504,7 +1504,7 @@ workstreams:
         priority: P0
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/single-container-image-label-contract/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -1553,7 +1553,7 @@ workstreams:
         priority: P0
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/single-run-publication-reconciliation/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -1585,7 +1585,7 @@ workstreams:
         priority: P0
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/single-run-publication-reconciliation/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -1615,7 +1615,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-run-publication-reconciliation/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -1644,7 +1644,7 @@ workstreams:
         priority: P0
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/single-run-publication-reconciliation/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -1674,7 +1674,7 @@ workstreams:
         priority: P0
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/single-run-publication-reconciliation/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -1711,7 +1711,7 @@ workstreams:
         priority: P0
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/single-run-publication-reconciliation/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -1748,7 +1748,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-run-publication-reconciliation/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -1777,7 +1777,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-run-publication-reconciliation/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -1806,7 +1806,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-run-publication-reconciliation/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -1835,7 +1835,7 @@ workstreams:
         priority: P0
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/release-environment-visibility/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -1875,7 +1875,7 @@ workstreams:
         priority: P0
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/release-environment-visibility/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -1905,7 +1905,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-environment-visibility/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -1930,7 +1930,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-environment-visibility/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -1955,7 +1955,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-environment-visibility/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: design
         lifecycle_state: READY
@@ -1980,7 +1980,7 @@ workstreams:
         priority: P0
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/single-run-publication-reconciliation/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -2019,7 +2019,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-run-publication-reconciliation/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -2048,7 +2048,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-run-publication-reconciliation/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -2077,7 +2077,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-run-publication-reconciliation/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -2106,7 +2106,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-approval-release/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 45
         kind: implementation
         lifecycle_state: READY
@@ -2135,7 +2135,7 @@ workstreams:
         priority: P0
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/single-approval-release/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: implementation
         lifecycle_state: READY
@@ -2182,7 +2182,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-container-host-identity/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: implementation
         lifecycle_state: READY
@@ -2211,7 +2211,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-container-host-identity/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -2234,7 +2234,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-container-host-identity/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: implementation
         lifecycle_state: READY
@@ -2257,7 +2257,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-container-host-identity/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 45
         kind: implementation
         lifecycle_state: READY
@@ -2280,7 +2280,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-standardization/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: implementation
         lifecycle_state: READY
@@ -2303,7 +2303,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/sqlite-fact-store/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: implementation
         lifecycle_state: READY
@@ -2326,7 +2326,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-container-host-identity/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: implementation
         lifecycle_state: READY
@@ -2360,7 +2360,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-container-shell-test-determinism/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 30
         kind: implementation
         lifecycle_state: READY
@@ -2386,7 +2386,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-container-shell-test-determinism/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -2409,7 +2409,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-container-shell-test-determinism/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: implementation
         lifecycle_state: READY
@@ -2432,7 +2432,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-container-shell-test-determinism/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 45
         kind: implementation
         lifecycle_state: READY
@@ -2455,7 +2455,7 @@ workstreams:
         priority: P0
         task_version: 2
         change_version: 1.0.1
-        task_source: openspec/changes/single-container-shell-test-determinism/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -2492,7 +2492,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-container-shell-test-determinism/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -2515,7 +2515,7 @@ workstreams:
         priority: P0
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/single-container-promotion-recovery/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -2551,7 +2551,7 @@ workstreams:
         priority: P0
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/single-container-promotion-recovery/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 45
         kind: implementation
         lifecycle_state: READY
@@ -2580,7 +2580,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-container-promotion-recovery/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 45
         kind: implementation
         lifecycle_state: READY
@@ -2609,7 +2609,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-container-promotion-recovery/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 45
         kind: implementation
         lifecycle_state: READY
@@ -2638,7 +2638,7 @@ workstreams:
         priority: P0
         task_version: 2
         change_version: 1.0.1
-        task_source: openspec/changes/single-container-registry-boundary/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 45
         kind: implementation
         lifecycle_state: READY
@@ -2664,7 +2664,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-container-registry-boundary/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 45
         kind: implementation
         lifecycle_state: READY
@@ -2687,7 +2687,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-container-registry-boundary/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 45
         kind: implementation
         lifecycle_state: READY
@@ -2710,7 +2710,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-container-registry-boundary/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 45
         kind: implementation
         lifecycle_state: READY
@@ -2733,7 +2733,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-container-promotion-attempts/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 40
         kind: implementation
         lifecycle_state: READY
@@ -2764,7 +2764,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-container-promotion-attempts/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 40
         kind: implementation
         lifecycle_state: READY
@@ -2793,7 +2793,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-container-promotion-attempts/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 40
         kind: implementation
         lifecycle_state: READY
@@ -2822,7 +2822,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-container-promotion-attempts/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 40
         kind: implementation
         lifecycle_state: READY
@@ -2851,7 +2851,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-container-candidate-proof/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 40
         kind: implementation
         lifecycle_state: READY
@@ -2886,7 +2886,7 @@ workstreams:
         priority: P0
         task_version: 3
         change_version: 1.2.0
-        task_source: openspec/changes/single-container-candidate-proof/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 40
         kind: implementation
         lifecycle_state: READY
@@ -2916,7 +2916,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-container-candidate-proof/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 40
         kind: implementation
         lifecycle_state: READY
@@ -2946,7 +2946,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-container-candidate-proof/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 40
         kind: implementation
         lifecycle_state: READY
@@ -2976,7 +2976,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-container-timer-failure/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -2998,7 +2998,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-container-transport-deadline/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 40
         kind: implementation
         lifecycle_state: READY
@@ -3020,7 +3020,7 @@ workstreams:
         priority: P0
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/single-container-transport-deadline/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -3043,7 +3043,7 @@ workstreams:
         priority: P0
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/single-container-transport-deadline/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: implementation
         lifecycle_state: READY
@@ -3066,7 +3066,7 @@ workstreams:
         priority: P0
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/single-container-transport-deadline/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 30
         kind: implementation
         lifecycle_state: READY
@@ -3089,7 +3089,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-container-synthetic-fixture/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -3111,7 +3111,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-container-synthetic-fixture/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: implementation
         lifecycle_state: READY
@@ -3133,7 +3133,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-container-synthetic-fixture/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 30
         kind: implementation
         lifecycle_state: READY
@@ -3155,7 +3155,7 @@ workstreams:
         priority: P0
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/single-container-transport-counter/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -3185,7 +3185,7 @@ workstreams:
         priority: P0
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/single-container-transport-counter/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: implementation
         lifecycle_state: READY
@@ -3215,7 +3215,7 @@ workstreams:
         priority: P0
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/single-container-transport-counter/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 45
         kind: implementation
         lifecycle_state: READY
@@ -3245,7 +3245,7 @@ workstreams:
         priority: P0
         task_version: 9
         change_version: 1.8.0
-        task_source: openspec/changes/single-container-host-home/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: implementation
         lifecycle_state: READY
@@ -3273,7 +3273,7 @@ workstreams:
         priority: P0
         task_version: 8
         change_version: 1.7.0
-        task_source: openspec/changes/single-container-host-home/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: implementation
         lifecycle_state: READY
@@ -3302,7 +3302,7 @@ workstreams:
         priority: P0
         task_version: 8
         change_version: 1.7.0
-        task_source: openspec/changes/single-container-host-home/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 45
         kind: implementation
         lifecycle_state: READY
@@ -3331,7 +3331,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-container-host-home/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 45
         kind: implementation
         lifecycle_state: READY
@@ -3357,7 +3357,7 @@ workstreams:
         priority: P0
         task_version: 3
         change_version: 1.2.0
-        task_source: openspec/changes/single-container-host-home/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 30
         kind: implementation
         lifecycle_state: READY
@@ -3385,7 +3385,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-container-host-home/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 45
         kind: implementation
         lifecycle_state: READY
@@ -3412,7 +3412,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-container-host-home/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 30
         kind: implementation
         lifecycle_state: READY
@@ -3438,7 +3438,7 @@ workstreams:
         priority: P0
         task_version: 2
         change_version: 1.0.1
-        task_source: openspec/changes/single-container-host-home/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 20
         kind: implementation
         lifecycle_state: READY
@@ -3463,7 +3463,7 @@ workstreams:
         priority: P0
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/chinese-engineering-descriptions/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -3494,7 +3494,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-container-release/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -3524,7 +3524,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-container-release/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -3553,7 +3553,7 @@ workstreams:
         priority: P0
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/chinese-engineering-descriptions/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: implementation
         lifecycle_state: READY
@@ -3584,7 +3584,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-container-release/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: implementation
         lifecycle_state: READY
@@ -3614,7 +3614,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-container-release/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: implementation
         lifecycle_state: READY
@@ -3643,7 +3643,7 @@ workstreams:
         priority: P0
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/chinese-engineering-descriptions/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 45
         kind: implementation
         lifecycle_state: READY
@@ -3674,7 +3674,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-container-release/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 45
         kind: implementation
         lifecycle_state: READY
@@ -3704,7 +3704,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-container-release/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 45
         kind: implementation
         lifecycle_state: READY
@@ -3733,7 +3733,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-container-release/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: implementation
         lifecycle_state: READY
@@ -3761,7 +3761,7 @@ workstreams:
         priority: P0
         task_version: 3
         change_version: 1.2.0
-        task_source: openspec/changes/single-container-release/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: implementation
         lifecycle_state: READY
@@ -3789,7 +3789,7 @@ workstreams:
         priority: P0
         task_version: 3
         change_version: 1.2.0
-        task_source: openspec/changes/single-container-release/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: implementation
         lifecycle_state: READY
@@ -3817,7 +3817,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-container-release/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 45
         kind: implementation
         lifecycle_state: READY
@@ -3845,7 +3845,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-container-release/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 30
         kind: implementation
         lifecycle_state: READY
@@ -3875,7 +3875,7 @@ workstreams:
         priority: P0
         task_version: 4
         change_version: 1.3.0
-        task_source: openspec/changes/single-container-release/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: implementation
         lifecycle_state: READY
@@ -3904,7 +3904,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-container-release/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -3931,7 +3931,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-promotion-environment/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 20
         kind: implementation
         lifecycle_state: READY
@@ -3953,7 +3953,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-promotion-environment/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -3979,7 +3979,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-contract-runtime/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 20
         kind: design
         lifecycle_state: READY
@@ -4001,7 +4001,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-contract-runtime/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 20
         kind: design
         lifecycle_state: READY
@@ -4023,7 +4023,7 @@ workstreams:
         priority: P0
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/release-contract-runtime/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -4045,7 +4045,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-contract-runtime/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 20
         kind: implementation
         lifecycle_state: READY
@@ -4067,7 +4067,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-contract-runtime/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 20
         kind: design
         lifecycle_state: READY
@@ -4089,7 +4089,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-contract-runtime/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 40
         kind: implementation
         lifecycle_state: READY
@@ -4112,7 +4112,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-contract-runtime/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 20
         kind: design
         lifecycle_state: READY
@@ -4134,7 +4134,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-contract-runtime/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 20
         kind: design
         lifecycle_state: READY
@@ -4156,7 +4156,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-contract-runtime/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 30
         kind: implementation
         lifecycle_state: READY
@@ -4178,7 +4178,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-contract-runtime/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 30
         kind: implementation
         lifecycle_state: READY
@@ -4200,7 +4200,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-contract-runtime/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 20
         kind: design
         lifecycle_state: READY
@@ -4222,7 +4222,7 @@ workstreams:
         priority: P0
         task_version: 3
         change_version: 1.1.1
-        task_source: openspec/changes/release-contract-runtime/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -4247,7 +4247,7 @@ workstreams:
         priority: P0
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/release-contract-runtime/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: design
         lifecycle_state: READY
@@ -4270,7 +4270,7 @@ workstreams:
         priority: P0
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/release-contract-runtime/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 30
         kind: design
         lifecycle_state: READY
@@ -4292,7 +4292,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-contract-runtime/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 20
         kind: implementation
         lifecycle_state: READY
@@ -4314,7 +4314,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-contract-runtime/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 20
         kind: implementation
         lifecycle_state: READY
@@ -4335,7 +4335,7 @@ workstreams:
         priority: P0
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/release-contract-runtime/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: design
         lifecycle_state: READY
@@ -4357,7 +4357,7 @@ workstreams:
         priority: P0
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/release-contract-runtime/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 30
         kind: design
         lifecycle_state: READY
@@ -4379,7 +4379,7 @@ workstreams:
         priority: P0
         task_version: 2
         change_version: 1.0.1
-        task_source: openspec/changes/release-upload-transfer-budget/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 45
         kind: implementation
         lifecycle_state: READY
@@ -4403,7 +4403,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-upload-transfer-budget/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: design
         lifecycle_state: READY
@@ -4425,7 +4425,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-upload-transfer-budget/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 30
         kind: design
         lifecycle_state: READY
@@ -4447,7 +4447,7 @@ workstreams:
         priority: P0
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/release-registry-image-id/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 30
         kind: implementation
         lifecycle_state: READY
@@ -4478,7 +4478,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-registry-image-id/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 30
         kind: design
         lifecycle_state: READY
@@ -4507,7 +4507,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-registry-image-id/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 30
         kind: design
         lifecycle_state: READY
@@ -4536,7 +4536,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-fault-observer/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 45
         kind: implementation
         lifecycle_state: READY
@@ -4562,7 +4562,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-fault-observer/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 45
         kind: design
         lifecycle_state: READY
@@ -4584,7 +4584,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-fault-observer/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 45
         kind: design
         lifecycle_state: READY
@@ -4606,7 +4606,7 @@ workstreams:
         priority: P0
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/release-extension-artifact/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 30
         kind: implementation
         lifecycle_state: READY
@@ -4637,7 +4637,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-extension-artifact/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 30
         kind: design
         lifecycle_state: READY
@@ -4666,7 +4666,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-extension-artifact/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 30
         kind: design
         lifecycle_state: READY
@@ -4695,7 +4695,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-dependency-types/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 20
         kind: implementation
         lifecycle_state: READY
@@ -4724,7 +4724,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-dependency-types/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 45
         kind: implementation
         lifecycle_state: READY
@@ -4757,7 +4757,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-dependency-types/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: design
         lifecycle_state: READY
@@ -4786,7 +4786,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-dependency-types/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 30
         kind: design
         lifecycle_state: READY
@@ -4815,7 +4815,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-failure-record/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 45
         kind: implementation
         lifecycle_state: READY
@@ -4840,7 +4840,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-failure-record/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: design
         lifecycle_state: READY
@@ -4862,7 +4862,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-failure-record/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 30
         kind: design
         lifecycle_state: READY
@@ -4884,7 +4884,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-promotion-environment/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 30
         kind: implementation
         lifecycle_state: READY
@@ -4916,7 +4916,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-promotion-environment/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 45
         kind: design
         lifecycle_state: READY
@@ -4945,7 +4945,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-promotion-environment/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 45
         kind: design
         lifecycle_state: READY
@@ -4974,7 +4974,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-contract-runtime/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 20
         kind: implementation
         lifecycle_state: READY
@@ -4996,7 +4996,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-promotion-environment/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 20
         kind: implementation
         lifecycle_state: READY
@@ -5022,7 +5022,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-promotion-environment/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 20
         kind: implementation
         lifecycle_state: READY
@@ -5043,7 +5043,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-promotion-environment/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -5074,7 +5074,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-promotion-environment/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 30
         kind: implementation
         lifecycle_state: READY
@@ -5100,7 +5100,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-contract-runtime/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 20
         kind: implementation
         lifecycle_state: READY
@@ -5121,7 +5121,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-contract-runtime/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -5152,7 +5152,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-contract-runtime/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 30
         kind: implementation
         lifecycle_state: READY
@@ -5178,7 +5178,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-promotion-environment/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 20
         kind: design
         lifecycle_state: READY
@@ -5198,7 +5198,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-promotion-environment/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -5227,7 +5227,7 @@ workstreams:
         priority: P0
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/release-promotion-environment/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 20
         kind: implementation
         lifecycle_state: READY
@@ -5256,7 +5256,7 @@ workstreams:
         priority: P0
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/release-contract-runtime/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: implementation
         lifecycle_state: READY
@@ -5303,7 +5303,7 @@ workstreams:
         priority: P0
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/release-contract-runtime/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 30
         kind: implementation
         lifecycle_state: READY
@@ -5330,7 +5330,7 @@ workstreams:
         priority: P0
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/release-contract-runtime/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 20
         kind: implementation
         lifecycle_state: READY
@@ -5352,7 +5352,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-contract-runtime/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -5379,7 +5379,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-fixture-version/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 20
         kind: implementation
         lifecycle_state: READY
@@ -5405,7 +5405,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-popup-focus/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 20
         kind: implementation
         lifecycle_state: READY
@@ -5432,7 +5432,7 @@ workstreams:
         priority: P0
         task_version: 3
         change_version: 1.2.0
-        task_source: openspec/changes/release-runner-handshake/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: implementation
         lifecycle_state: READY
@@ -5457,7 +5457,7 @@ workstreams:
         priority: P0
         task_version: 3
         change_version: 1.2.0
-        task_source: openspec/changes/release-runner-handshake/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 30
         kind: implementation
         lifecycle_state: READY
@@ -5482,7 +5482,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-runner-handshake/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 30
         kind: implementation
         lifecycle_state: READY
@@ -5508,7 +5508,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/first-release-v2/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 25
         kind: implementation
         lifecycle_state: READY
@@ -5534,7 +5534,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.2.0
-        task_source: openspec/changes/gate-trigger-allocation/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 25
         kind: implementation
         lifecycle_state: READY
@@ -5559,7 +5559,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/gate-trigger-allocation/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 45
         kind: implementation
         lifecycle_state: READY
@@ -5583,7 +5583,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/gate-trigger-allocation/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -5609,7 +5609,7 @@ workstreams:
         priority: P0
         task_version: 3
         change_version: 1.3.1
-        task_source: openspec/changes/gate-trigger-allocation/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: implementation
         lifecycle_state: READY
@@ -5638,7 +5638,7 @@ workstreams:
         priority: P0
         task_version: 5
         change_version: 1.4.0
-        task_source: openspec/changes/gate-trigger-allocation/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -5682,7 +5682,7 @@ workstreams:
         priority: P0
         task_version: 6
         change_version: 1.4.0
-        task_source: openspec/changes/gate-trigger-allocation/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 45
         kind: design
         lifecycle_state: READY
@@ -5729,7 +5729,7 @@ workstreams:
         priority: P0
         task_version: 5
         change_version: 1.4.0
-        task_source: openspec/changes/gate-trigger-allocation/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 30
         kind: design
         lifecycle_state: READY
@@ -5756,7 +5756,7 @@ workstreams:
         priority: P1
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/layer-script-directories/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: implementation
         lifecycle_state: READY
@@ -5806,7 +5806,7 @@ workstreams:
         priority: P1
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/layer-script-directories/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: implementation
         lifecycle_state: READY
@@ -5839,7 +5839,7 @@ workstreams:
         priority: P1
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/layer-script-directories/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: implementation
         lifecycle_state: READY
@@ -5882,7 +5882,7 @@ workstreams:
         priority: P1
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/layer-script-directories/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: implementation
         lifecycle_state: READY
@@ -5917,7 +5917,7 @@ workstreams:
         priority: P1
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/layer-script-directories/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: implementation
         lifecycle_state: READY
@@ -5953,7 +5953,7 @@ workstreams:
         priority: P1
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/layer-script-directories/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: design
         lifecycle_state: READY
@@ -5997,7 +5997,7 @@ workstreams:
         priority: P1
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/layer-script-directories/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: design
         lifecycle_state: READY
@@ -6042,7 +6042,7 @@ workstreams:
         priority: P1
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/speed-up-engineering-gates-and-test-fixtures/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: implementation
         lifecycle_state: READY
@@ -6081,7 +6081,7 @@ workstreams:
         priority: P1
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/speed-up-engineering-gates-and-test-fixtures/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -6118,7 +6118,7 @@ workstreams:
         priority: P1
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/speed-up-engineering-gates-and-test-fixtures/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: implementation
         lifecycle_state: READY
@@ -6159,7 +6159,7 @@ workstreams:
         priority: P1
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/speed-up-engineering-gates-and-test-fixtures/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 75
         kind: implementation
         lifecycle_state: READY
@@ -6196,7 +6196,7 @@ workstreams:
         priority: P1
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/speed-up-engineering-gates-and-test-fixtures/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -6250,7 +6250,7 @@ workstreams:
         priority: P1
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/speed-up-engineering-gates-and-test-fixtures/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 75
         kind: design
         lifecycle_state: READY
@@ -6310,7 +6310,7 @@ workstreams:
         priority: P1
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/speed-up-engineering-gates-and-test-fixtures/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 45
         kind: design
         lifecycle_state: READY
@@ -6356,7 +6356,7 @@ workstreams:
         priority: P1
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/separate-harness-rules-and-engineering-config/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: design
         lifecycle_state: READY
@@ -6396,7 +6396,7 @@ workstreams:
         priority: P1
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/separate-harness-rules-and-engineering-config/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: design
         lifecycle_state: READY
@@ -6436,7 +6436,7 @@ workstreams:
         priority: P1
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/separate-harness-rules-and-engineering-config/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -6475,7 +6475,7 @@ workstreams:
         priority: P1
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/separate-harness-rules-and-engineering-config/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: implementation
         lifecycle_state: READY
@@ -6519,7 +6519,7 @@ workstreams:
         priority: P1
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/separate-harness-rules-and-engineering-config/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -6557,7 +6557,7 @@ workstreams:
         priority: P1
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/separate-harness-rules-and-engineering-config/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: implementation
         lifecycle_state: READY
@@ -6597,7 +6597,7 @@ workstreams:
         priority: P1
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/separate-harness-rules-and-engineering-config/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -6640,7 +6640,7 @@ workstreams:
         priority: P1
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/separate-harness-rules-and-engineering-config/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: implementation
         lifecycle_state: READY
@@ -6680,7 +6680,7 @@ workstreams:
         priority: P1
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/deep-simplify-harness-scripts/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 45
         kind: design
         lifecycle_state: READY
@@ -6720,7 +6720,7 @@ workstreams:
         priority: P1
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/deep-simplify-harness-scripts/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 20
         kind: implementation
         lifecycle_state: READY
@@ -6767,7 +6767,7 @@ workstreams:
         priority: P1
         task_version: 3
         change_version: 1.2.0
-        task_source: openspec/changes/deep-simplify-harness-scripts/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 75
         kind: implementation
         lifecycle_state: READY
@@ -6802,7 +6802,7 @@ workstreams:
         priority: P1
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/deep-simplify-harness-scripts/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 75
         kind: implementation
         lifecycle_state: READY
@@ -6841,7 +6841,7 @@ workstreams:
         priority: P1
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/deep-simplify-harness-scripts/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 75
         kind: implementation
         lifecycle_state: READY
@@ -6875,7 +6875,7 @@ workstreams:
         priority: P1
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/deep-simplify-harness-scripts/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 75
         kind: implementation
         lifecycle_state: READY
@@ -6912,7 +6912,7 @@ workstreams:
         priority: P1
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/deep-simplify-harness-scripts/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 20
         kind: implementation
         lifecycle_state: READY
@@ -6946,7 +6946,7 @@ workstreams:
         priority: P1
         task_version: 3
         change_version: 1.2.0
-        task_source: openspec/changes/deep-simplify-harness-scripts/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 20
         kind: implementation
         lifecycle_state: READY
@@ -6980,7 +6980,7 @@ workstreams:
         priority: P1
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/deep-simplify-harness-scripts/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 20
         kind: implementation
         lifecycle_state: READY
@@ -7010,7 +7010,7 @@ workstreams:
         priority: P1
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/deep-simplify-harness-scripts/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 20
         kind: implementation
         lifecycle_state: READY
@@ -7041,7 +7041,7 @@ workstreams:
         priority: P1
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/deep-simplify-harness-scripts/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -7079,7 +7079,7 @@ workstreams:
         priority: P1
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/deep-simplify-harness-scripts/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -7118,7 +7118,7 @@ workstreams:
         priority: P1
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/deep-simplify-harness-scripts/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 20
         kind: implementation
         lifecycle_state: READY
@@ -7150,7 +7150,7 @@ workstreams:
         priority: P1
         task_version: 3
         change_version: 1.2.0
-        task_source: openspec/changes/deep-simplify-harness-scripts/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 75
         kind: implementation
         lifecycle_state: READY
@@ -7186,7 +7186,7 @@ workstreams:
         priority: P1
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/deep-simplify-harness-scripts/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 75
         kind: implementation
         lifecycle_state: READY
@@ -7223,7 +7223,7 @@ workstreams:
         priority: P1
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/deep-simplify-harness-scripts/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 75
         kind: implementation
         lifecycle_state: READY
@@ -7260,7 +7260,7 @@ workstreams:
         priority: P1
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/deep-simplify-harness-scripts/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 75
         kind: implementation
         lifecycle_state: READY
@@ -7294,7 +7294,7 @@ workstreams:
         priority: P1
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/deep-simplify-harness-scripts/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 75
         kind: implementation
         lifecycle_state: READY
@@ -7322,7 +7322,7 @@ workstreams:
         priority: P1
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/deep-simplify-harness-scripts/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 75
         kind: implementation
         lifecycle_state: READY
@@ -7358,7 +7358,7 @@ workstreams:
         priority: P1
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/deep-simplify-harness-scripts/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 75
         kind: implementation
         lifecycle_state: READY
@@ -7392,7 +7392,7 @@ workstreams:
         priority: P1
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/deep-simplify-harness-scripts/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 75
         kind: implementation
         lifecycle_state: READY
@@ -7425,7 +7425,7 @@ workstreams:
         priority: P1
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/deep-simplify-harness-scripts/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 75
         kind: implementation
         lifecycle_state: READY
@@ -7466,7 +7466,7 @@ workstreams:
         priority: P1
         task_version: 3
         change_version: 1.2.0
-        task_source: openspec/changes/deep-simplify-harness-scripts/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 75
         kind: implementation
         lifecycle_state: READY
@@ -7496,7 +7496,7 @@ workstreams:
         priority: P1
         task_version: 3
         change_version: 1.2.0
-        task_source: openspec/changes/deep-simplify-harness-scripts/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 75
         kind: implementation
         lifecycle_state: READY
@@ -7544,7 +7544,7 @@ workstreams:
         priority: P1
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/deep-simplify-harness-scripts/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 75
         kind: implementation
         lifecycle_state: READY
@@ -7581,7 +7581,7 @@ workstreams:
         priority: P1
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/deep-simplify-harness-scripts/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 75
         kind: implementation
         lifecycle_state: READY
@@ -7609,7 +7609,7 @@ workstreams:
         priority: P1
         task_version: 3
         change_version: 1.2.0
-        task_source: openspec/changes/deep-simplify-harness-scripts/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 75
         kind: implementation
         lifecycle_state: READY
@@ -7649,7 +7649,7 @@ workstreams:
         priority: P1
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/deep-simplify-harness-scripts/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 75
         kind: implementation
         lifecycle_state: READY
@@ -7679,7 +7679,7 @@ workstreams:
         priority: P1
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/deep-simplify-harness-scripts/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 75
         kind: implementation
         lifecycle_state: READY
@@ -7715,7 +7715,7 @@ workstreams:
         priority: P1
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/deep-simplify-harness-scripts/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 75
         kind: implementation
         lifecycle_state: READY
@@ -7746,7 +7746,7 @@ workstreams:
         priority: P1
         task_version: 3
         change_version: 1.2.0
-        task_source: openspec/changes/deep-simplify-harness-scripts/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 75
         kind: implementation
         lifecycle_state: READY
@@ -7793,7 +7793,7 @@ workstreams:
         priority: P1
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/deep-simplify-harness-scripts/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 75
         kind: implementation
         lifecycle_state: READY
@@ -7822,7 +7822,7 @@ workstreams:
         priority: P1
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/deep-simplify-harness-scripts/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 75
         kind: design
         lifecycle_state: READY
@@ -9313,7 +9313,7 @@ workstreams:
         priority: P1
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/simplify-gate-and-script-files/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: implementation
         lifecycle_state: READY
@@ -9345,7 +9345,7 @@ workstreams:
         priority: P1
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/simplify-gate-and-script-files/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: implementation
         lifecycle_state: READY
@@ -9374,7 +9374,7 @@ workstreams:
         priority: P1
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/simplify-gate-and-script-files/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: implementation
         lifecycle_state: READY
@@ -9403,7 +9403,7 @@ workstreams:
         priority: P1
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/simplify-gate-and-script-files/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: implementation
         lifecycle_state: READY
@@ -9435,7 +9435,7 @@ workstreams:
         priority: P1
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/simplify-gate-and-script-files/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: implementation
         lifecycle_state: READY
@@ -9464,7 +9464,7 @@ workstreams:
         priority: P1
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/simplify-gate-and-script-files/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: implementation
         lifecycle_state: READY
@@ -9493,7 +9493,7 @@ workstreams:
         priority: P1
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/simplify-gate-and-script-files/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: implementation
         lifecycle_state: READY
@@ -9521,7 +9521,7 @@ workstreams:
         priority: P1
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/simplify-gate-and-script-files/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: implementation
         lifecycle_state: READY
@@ -9550,7 +9550,7 @@ workstreams:
         priority: P1
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/simplify-gate-and-script-files/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: implementation
         lifecycle_state: READY
@@ -9581,7 +9581,7 @@ workstreams:
         priority: P1
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/simplify-gate-and-script-files/proposal.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: implementation
         lifecycle_state: READY
@@ -10034,7 +10034,7 @@ workstreams:
         priority: P0
         task_version: 4
         change_version: 2.2.0
-        task_source: openspec/changes/sqlite-fact-store/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: implementation
         lifecycle_state: READY
@@ -10063,7 +10063,6 @@ workstreams:
         - 全部现行源码、配置、测试和文档无旧数据库引擎专用实现、兼容分支、关键词与失效引用。
         - 同完整材料的镜像和发行包达到 release-packaging.md 预冻结目标，来源原件唯一物理存储且可独立离线获取；实际内层校验不弱化安全边界。
         acceptance_evidence:
-        - openspec/changes/sqlite-fact-store/status.md
         - 当前冻结输入的独立开发报告、TASK_VALIDATION、INDEPENDENT_REVIEW 和验收核对记录。
         validation_command: python3 -m scripts.verification.commands.run_repository_checks
         required_check_ids: [eng.backend.delivery, eng.repository.planning, eng.repository.docs]
@@ -10264,7 +10263,7 @@ workstreams:
         priority: P1
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/v24-data-initialization/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 85
         kind: implementation
         lifecycle_state: READY
@@ -11053,7 +11052,7 @@ workstreams:
         priority: P1
         task_version: 3
         change_version: 1.1.1
-        task_source: openspec/changes/v24-build-artifacts/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -11095,7 +11094,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-container-release/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 45
         kind: implementation
         lifecycle_state: READY
@@ -11129,7 +11128,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-container-release/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: implementation
         lifecycle_state: READY
@@ -11707,7 +11706,7 @@ workstreams:
         priority: P1
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/v24-podman-image/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 85
         kind: implementation
         lifecycle_state: READY
@@ -11780,7 +11779,7 @@ workstreams:
         priority: P1
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/v24-release-distribution/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: implementation
         lifecycle_state: READY
@@ -11808,7 +11807,7 @@ workstreams:
         priority: P1
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/v24-data-initialization/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 55
         kind: implementation
         lifecycle_state: READY
@@ -11833,7 +11832,7 @@ workstreams:
         priority: P1
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/v24-build-artifacts/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -11865,7 +11864,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-pipeline-efficiency/tasks.md
+        task_source: planning/workstreams.yaml
         lifecycle_state: READY
         forbidden_files:
         - secrets/**
@@ -11903,7 +11902,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-pipeline-efficiency/tasks.md
+        task_source: planning/workstreams.yaml
         lifecycle_state: READY
         forbidden_files:
         - secrets/**
@@ -11934,7 +11933,7 @@ workstreams:
         priority: P0
         task_version: 3
         change_version: 1.2.0
-        task_source: openspec/changes/release-pipeline-efficiency/tasks.md
+        task_source: planning/workstreams.yaml
         lifecycle_state: READY
         forbidden_files:
         - secrets/**
@@ -11963,7 +11962,7 @@ workstreams:
         priority: P0
         task_version: 3
         change_version: 1.2.0
-        task_source: openspec/changes/release-pipeline-efficiency/tasks.md
+        task_source: planning/workstreams.yaml
         lifecycle_state: READY
         forbidden_files:
         - secrets/**
@@ -11991,7 +11990,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-pipeline-efficiency/tasks.md
+        task_source: planning/workstreams.yaml
         lifecycle_state: READY
         discovered_from: LF-TSK-OPS-2303
         forbidden_files:
@@ -12020,7 +12019,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-pipeline-efficiency/tasks.md
+        task_source: planning/workstreams.yaml
         lifecycle_state: READY
         discovered_from: LF-TSK-OPS-2303
         forbidden_files:
@@ -12049,7 +12048,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-container-release/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: implementation
         lifecycle_state: READY
@@ -12077,7 +12076,7 @@ workstreams:
         priority: P0
         task_version: 4
         change_version: 1.0.0
-        task_source: openspec/changes/single-container-release/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: implementation
         lifecycle_state: READY
@@ -12111,7 +12110,7 @@ workstreams:
         priority: P0
         task_version: 3
         change_version: 1.1.0
-        task_source: openspec/changes/single-container-release/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: implementation
         lifecycle_state: READY
@@ -12142,7 +12141,7 @@ workstreams:
         priority: P0
         task_version: 3
         change_version: 1.0.0
-        task_source: openspec/changes/single-container-release/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -12173,7 +12172,7 @@ workstreams:
         priority: P0
         task_version: 2
         change_version: 1.0.0
-        task_source: openspec/changes/single-container-release/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: implementation
         lifecycle_state: READY
@@ -12208,7 +12207,7 @@ workstreams:
         priority: P0
         task_version: 3
         change_version: 1.2.0
-        task_source: openspec/changes/single-container-promotion-recovery/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 45
         kind: implementation
         lifecycle_state: READY
@@ -12248,7 +12247,7 @@ workstreams:
         priority: P0
         task_version: 2
         change_version: 1.0.1
-        task_source: openspec/changes/single-container-registry-boundary/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 45
         kind: implementation
         lifecycle_state: READY
@@ -12278,7 +12277,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-container-promotion-attempts/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 40
         kind: implementation
         lifecycle_state: READY
@@ -12313,7 +12312,7 @@ workstreams:
         priority: P0
         task_version: 4
         change_version: 1.3.0
-        task_source: openspec/changes/single-container-candidate-proof/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 40
         kind: implementation
         lifecycle_state: READY
@@ -12354,7 +12353,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-container-timer-failure/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 20
         kind: implementation
         lifecycle_state: READY
@@ -12375,7 +12374,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/runtime-instruction-scoping/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 20
         kind: implementation
         lifecycle_state: READY
@@ -12396,7 +12395,7 @@ workstreams:
         priority: P0
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/single-container-transport-deadline/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 20
         kind: implementation
         lifecycle_state: READY
@@ -12419,7 +12418,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-container-synthetic-fixture/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 20
         kind: implementation
         lifecycle_state: READY
@@ -12441,7 +12440,7 @@ workstreams:
         priority: P0
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/single-container-transport-counter/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 20
         kind: implementation
         lifecycle_state: READY
@@ -12476,7 +12475,7 @@ workstreams:
         priority: P0
         task_version: 9
         change_version: 1.8.0
-        task_source: openspec/changes/single-container-host-home/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -12518,7 +12517,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/chinese-engineering-descriptions/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 30
         kind: implementation
         lifecycle_state: READY
@@ -12551,7 +12550,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/chinese-engineering-descriptions/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 30
         kind: implementation
         lifecycle_state: READY
@@ -12581,7 +12580,7 @@ workstreams:
         priority: P0
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/single-container-release/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 45
         kind: implementation
         lifecycle_state: READY
@@ -12616,7 +12615,7 @@ workstreams:
         priority: P0
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/chinese-engineering-descriptions/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 20
         kind: implementation
         lifecycle_state: READY
@@ -12647,7 +12646,7 @@ workstreams:
         priority: P0
         task_version: 3
         change_version: 1.2.0
-        task_source: openspec/changes/chinese-engineering-descriptions/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 30
         kind: implementation
         lifecycle_state: READY
@@ -12685,7 +12684,7 @@ workstreams:
         priority: P0
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/single-container-release/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 30
         kind: implementation
         lifecycle_state: READY
@@ -12723,7 +12722,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-container-release/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 30
         kind: implementation
         lifecycle_state: READY
@@ -12757,7 +12756,7 @@ workstreams:
         priority: P0
         task_version: 16
         change_version: 1.13.0
-        task_source: openspec/changes/single-container-release/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: implementation
         lifecycle_state: READY
@@ -12825,7 +12824,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-container-release/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: implementation
         lifecycle_state: READY
@@ -13802,7 +13801,7 @@ workstreams:
         priority: P0
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/versioned-podman-images/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -13833,7 +13832,7 @@ workstreams:
         priority: P0
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/versioned-podman-images/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -13881,7 +13880,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/first-release-v2/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 20
         kind: implementation
         lifecycle_state: READY
@@ -13908,7 +13907,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/first-release-v2/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 20
         kind: implementation
         lifecycle_state: READY
@@ -13935,7 +13934,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/first-release-v2/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 30
         kind: implementation
         lifecycle_state: READY
@@ -13962,7 +13961,7 @@ workstreams:
         priority: P0
         task_version: 3
         change_version: 1.2.0
-        task_source: openspec/changes/first-release-v2/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -13994,7 +13993,7 @@ workstreams:
         priority: P0
         task_version: 3
         change_version: 1.2.0
-        task_source: openspec/changes/first-release-v2/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 75
         kind: implementation
         lifecycle_state: READY
@@ -14029,7 +14028,7 @@ workstreams:
         priority: P0
         task_version: 3
         change_version: 1.2.0
-        task_source: openspec/changes/first-release-v2/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: implementation
         lifecycle_state: READY
@@ -14076,7 +14075,7 @@ workstreams:
         priority: P0
         task_version: 2
         change_version: 1.1.0
-        task_source: openspec/changes/first-release-v2/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: design
         lifecycle_state: READY
@@ -14106,7 +14105,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/first-release-v2/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 45
         kind: design
         lifecycle_state: READY
@@ -14136,7 +14135,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.2.0
-        task_source: openspec/changes/first-release-v2/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 20
         kind: implementation
         lifecycle_state: READY
@@ -14167,7 +14166,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.2.0
-        task_source: openspec/changes/first-release-v2/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: design
         lifecycle_state: READY
@@ -14196,7 +14195,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.2.0
-        task_source: openspec/changes/first-release-v2/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 45
         kind: design
         lifecycle_state: READY
@@ -14225,7 +14224,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.3.0
-        task_source: openspec/changes/first-release-v2/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 20
         kind: implementation
         lifecycle_state: READY
@@ -14249,7 +14248,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.3.0
-        task_source: openspec/changes/first-release-v2/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 45
         kind: design
         lifecycle_state: READY
@@ -14270,7 +14269,7 @@ workstreams:
         priority: P0
         task_version: 15
         change_version: 2.10.0
-        task_source: openspec/changes/first-release-v2/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 90
         kind: design
         lifecycle_state: READY
@@ -14351,7 +14350,7 @@ workstreams:
         priority: P0
         task_version: 15
         change_version: 2.10.0
-        task_source: openspec/changes/first-release-v2/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 45
         kind: design
         lifecycle_state: READY
@@ -14377,7 +14376,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.4.0
-        task_source: openspec/changes/first-release-v2/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 20
         kind: implementation
         lifecycle_state: READY
@@ -14399,7 +14398,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.5.0
-        task_source: openspec/changes/first-release-v2/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 30
         kind: design
         lifecycle_state: READY
@@ -14422,7 +14421,7 @@ workstreams:
         priority: P0
         task_version: 2
         change_version: 1.6.1
-        task_source: openspec/changes/first-release-v2/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 20
         kind: implementation
         lifecycle_state: READY
@@ -14450,7 +14449,7 @@ workstreams:
         priority: P0
         task_version: 9
         change_version: 2.10.0
-        task_source: openspec/changes/first-release-v2/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: design
         lifecycle_state: READY
@@ -14507,7 +14506,7 @@ workstreams:
         priority: P0
         task_version: 2
         change_version: 1.7.1
-        task_source: openspec/changes/first-release-v2/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 45
         kind: implementation
         lifecycle_state: READY
@@ -14532,7 +14531,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.8.0
-        task_source: openspec/changes/first-release-v2/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -14559,7 +14558,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.9.0
-        task_source: openspec/changes/first-release-v2/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 30
         kind: design
         lifecycle_state: READY
@@ -14582,7 +14581,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 2.0.1
-        task_source: openspec/changes/first-release-v2/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -14615,7 +14614,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 2.0.1
-        task_source: openspec/changes/first-release-v2/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 60
         kind: implementation
         lifecycle_state: READY
@@ -14653,7 +14652,7 @@ workstreams:
         priority: P0
         task_version: 3
         change_version: 2.4.0
-        task_source: openspec/changes/first-release-v2/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 20
         kind: implementation
         lifecycle_state: READY
@@ -14680,7 +14679,7 @@ workstreams:
         priority: P0
         task_version: 3
         change_version: 2.5.1
-        task_source: openspec/changes/first-release-v2/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 20
         kind: implementation
         lifecycle_state: READY
@@ -14706,7 +14705,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 2.6.0
-        task_source: openspec/changes/first-release-v2/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 20
         kind: implementation
         lifecycle_state: READY
@@ -14729,7 +14728,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 2.7.0
-        task_source: openspec/changes/first-release-v2/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 20
         kind: implementation
         lifecycle_state: READY
@@ -14754,7 +14753,7 @@ workstreams:
         priority: P0
         task_version: 2
         change_version: 2.9.1
-        task_source: openspec/changes/first-release-v2/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 20
         kind: implementation
         lifecycle_state: READY
@@ -14779,7 +14778,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-maintainer-release-approval/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 20
         kind: implementation
         lifecycle_state: READY
@@ -14810,7 +14809,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-maintainer-release-approval/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 30
         kind: design
         lifecycle_state: READY
@@ -14836,7 +14835,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-registry-image-id/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 30
         kind: implementation
         lifecycle_state: READY
@@ -14867,7 +14866,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-fault-observer/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 45
         kind: implementation
         lifecycle_state: READY
@@ -14891,7 +14890,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-extension-artifact/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 30
         kind: implementation
         lifecycle_state: READY
@@ -14922,7 +14921,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-dependency-types/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 30
         kind: implementation
         lifecycle_state: READY
@@ -14954,7 +14953,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-failure-record/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 30
         kind: implementation
         lifecycle_state: READY
@@ -14978,7 +14977,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-promotion-environment/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 30
         kind: implementation
         lifecycle_state: READY
@@ -15009,7 +15008,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-contract-runtime/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 20
         kind: implementation
         lifecycle_state: READY
@@ -15035,7 +15034,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/release-contract-runtime/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 20
         kind: implementation
         lifecycle_state: READY
@@ -15061,7 +15060,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/first-release-v2/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 20
         kind: implementation
         lifecycle_state: READY
@@ -15087,7 +15086,7 @@ workstreams:
         priority: P0
         task_version: 1
         change_version: 1.0.0
-        task_source: openspec/changes/single-maintainer-release-approval/tasks.md
+        task_source: planning/workstreams.yaml
         estimated_minutes: 20
         kind: design
         lifecycle_state: READY

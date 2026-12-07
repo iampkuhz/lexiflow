@@ -291,7 +291,7 @@ class TestValidCatalog(unittest.TestCase):
         result = _validate(_base_valid_catalog())
         self.assertEqual(result["status"], "PASS")
         self.assertEqual(result["task_count"], 4)
-        self.assertEqual(len(result["checks_run"]), 11)
+        self.assertEqual(len(result["checks_run"]), 12)
 
 
 class TestPlanningOnlyCatalog(unittest.TestCase):
@@ -307,7 +307,7 @@ class TestPlanningOnlyCatalog(unittest.TestCase):
         result = _validate(self.empty_catalog())
         self.assertEqual("PASS", result["status"], result["errors"])
         self.assertEqual(0, result["task_count"])
-        self.assertEqual(11, len(result["checks_run"]))
+        self.assertEqual(12, len(result["checks_run"]))
 
     def test_empty_catalog_without_explicit_mode_still_fails(self):
         data = self.empty_catalog()
@@ -840,13 +840,13 @@ class TestTaskCatalogQuery(unittest.TestCase):
         self.task_a, self.task_b = self.workstream["epics"][0]["capabilities"][0][
             "seed_tasks"
         ][:2]
-        self.task_a["task_source"] = "openspec/changes/example/tasks.md"
-        self.task_b["task_source"] = "openspec/changes/example/tasks.md"
+        self.task_a["task_source"] = "openspec/specs/example/tasks.md"
+        self.task_b["task_source"] = "openspec/specs/example/tasks.md"
         for workstream in self.data["workstreams"]:
             for epic in workstream.get("epics", []):
                 for capability in epic.get("capabilities", []):
                     for task in capability.get("seed_tasks", []):
-                        task["task_source"] = "openspec/changes/example/tasks.md"
+                        task["task_source"] = "openspec/specs/example/tasks.md"
         self.task_a["required_check_ids"] = ["eng.repository.planning"]
         self.task_b["required_check_ids"] = ["eng.repository.planning"]
         self.task_a["deliverable"] = "producer material"
@@ -870,9 +870,13 @@ class TestTaskCatalogQuery(unittest.TestCase):
         }
         self.temp = tempfile.TemporaryDirectory(prefix="lexiflow-task-query-")
         self.root = Path(self.temp.name)
+        (self.root / "openspec/specs/example").mkdir(parents=True)
+        (self.root / "openspec/specs/example/tasks.md").write_text(
+            "source", encoding="utf-8"
+        )
         (self.root / "openspec/changes/example").mkdir(parents=True)
         (self.root / "openspec/changes/example/tasks.md").write_text(
-            "source", encoding="utf-8"
+            "temporary source", encoding="utf-8"
         )
         (self.root / "planning").mkdir()
         (self.root / "planning/workstreams.yaml").write_text(
@@ -931,6 +935,57 @@ class TestTaskCatalogQuery(unittest.TestCase):
             consumer["required_checks"][0]["required_environment"],
         )
 
+    def test_temporary_change_source_is_rejected_even_when_it_exists(self):
+        for source in (
+            "openspec/changes/example/tasks.md",
+            "OpenSpec/Changes/example/tasks.md",
+            "openspec/./changes/example/tasks.md",
+        ):
+            self.task_a["task_source"] = source
+            broken = PlanningValidator.from_data(self.data, self.checks)
+            broken.root = self.root
+            result = broken.query_tasks([self.task_a["id"]])
+            self.assertEqual("FAIL", result["status"], source)
+            self.assertTrue(
+                any("task-source-temporary" in error for error in result["errors"]),
+                (source, result["errors"]),
+            )
+
+    def test_temporary_source_is_rejected_by_static_run_all(self):
+        self.task_a["task_source"] = "openspec/changes/example/tasks.md"
+        broken = PlanningValidator.from_data(self.data, self.checks)
+        result = broken.run_all()
+        self.assertNotEqual("PASS", result["status"])
+        self.assertTrue(
+            any("task-source-temporary" in error for error in result["errors"])
+        )
+
+    def test_one_hop_dependency_source_is_rejected(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+
+        from scripts.checks.repository.catalog.check_task_catalog import main
+
+        self.task_a["task_source"] = "openspec/changes/example/tasks.md"
+        (self.root / "planning/workstreams.yaml").write_text(
+            yaml.safe_dump(self.data), encoding="utf-8"
+        )
+        output = StringIO()
+        with redirect_stdout(output):
+            code = main(["--task-id", self.task_b["id"]], root=self.root)
+        result = json.loads(output.getvalue())
+        self.assertEqual(1, code)
+        self.assertEqual("FAIL", result["status"])
+        self.assertTrue(
+            any("task-source-temporary" in error for error in result["errors"])
+        )
+
+    def test_permanent_source_remains_queryable(self):
+        self.task_a["task_source"] = "openspec/specs/example/tasks.md"
+        current = PlanningValidator.from_data(self.data, self.checks)
+        current.root = self.root
+        self.assertEqual("PASS", current.query_tasks([self.task_a["id"]])["status"])
+
     def test_unknown_task_fails_closed(self):
         self.assertEqual(
             "FAIL", self.validator.query_tasks(["LF-TSK-ARCH-9999"])["status"]
@@ -951,11 +1006,11 @@ class TestTaskCatalogQuery(unittest.TestCase):
         broken = PlanningValidator.from_data(self.data, self.checks)
         broken.root = self.root
         self.assertEqual("FAIL", broken.query_tasks([self.task_a["id"]])["status"])
-        self.task_a["task_source"] = "openspec/changes/example/missing.md"
+        self.task_a["task_source"] = "openspec/specs/example/missing.md"
         broken = PlanningValidator.from_data(self.data, self.checks)
         broken.root = self.root
         self.assertEqual("FAIL", broken.query_tasks([self.task_a["id"]])["status"])
-        self.task_a["task_source"] = "openspec/changes/example/tasks.md"
+        self.task_a["task_source"] = "openspec/specs/example/tasks.md"
         self.task_a["required_check_ids"] = ["eng.missing"]
         broken = PlanningValidator.from_data(self.data, self.checks)
         broken.root = self.root
@@ -972,9 +1027,9 @@ class TestTaskCatalogQuery(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="lexiflow-query-outside-") as directory:
             outside = Path(directory) / "private-marker"
             outside.write_text("not read", encoding="utf-8")
-            link = self.root / "openspec/changes/example/linked.md"
+            link = self.root / "openspec/specs/example/linked.md"
             link.symlink_to(outside)
-            self.task_a["task_source"] = "openspec/changes/example/linked.md"
+            self.task_a["task_source"] = "openspec/specs/example/linked.md"
             broken = PlanningValidator.from_data(self.data, self.checks)
             broken.root = self.root
             result = broken.query_tasks([self.task_a["id"]])
@@ -1092,7 +1147,7 @@ class TestRepoIntegration(unittest.TestCase):
             self.assertIsInstance(contract["forbidden_files"], list)
             self.assertTrue(contract["deliverable"].strip())
         self.assertFalse(v.gates, "No historical gates may authorize foundation work")
-        self.assertEqual(len(result["checks_run"]), 11)
+        self.assertEqual(len(result["checks_run"]), 12)
 
 
 class TestOwnerResolver(unittest.TestCase):

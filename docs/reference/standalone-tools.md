@@ -15,6 +15,8 @@
 
 `check_task_catalog.py` 不带参数时执行 Catalog 静态检查；显式 `--task-id` 只读取指定 Task 及一跳上下文，不执行所列 Check 或判断派发资格，操作见[任务定界](../scenarios/delegate-work.md#12-派发前后交接什么)。两种用途复用 `task_catalog_rules.py` 的当前 Catalog 加载，不保存任务镜像。
 
+`task_source` 定位随 Git checkout 取得的长期任务材料。`task-source-temporary` 表示来源指向 `openspec/changes/`，即使本机草稿仍在也须改到长期材料。若报来源缺失，核对报错 Task 及其一跳关系，再用原 `--task-id` 复查。提出人、采纳决定和任务拆解按[需求收件规则](../../harness/task-writing.md#13-从-codex-登记需求)追溯。
+
 ## 1.2. 有副作用的操作不是 check
 
 以下只在明确需要改变本机状态时使用，不能为了检查自动执行：
