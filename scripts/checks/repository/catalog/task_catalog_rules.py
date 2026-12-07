@@ -54,6 +54,16 @@ SHARED_ENTRY_EXEMPTIONS = frozenset(
 )
 
 
+def _is_temporary_task_source(value):
+    """识别本仓库根下的 OpenSpec 临时变更目录。"""
+    if not isinstance(value, str):
+        return False
+    return tuple(part.casefold() for part in Path(value).parts[:2]) == (
+        "openspec",
+        "changes",
+    )
+
+
 def repository_source_inventory(root):
     """枚举共享 Git 源候选与有效共享 ignore 哈希，不读取源码或个人排除配置。"""
     root = Path(root).resolve()
@@ -494,6 +504,12 @@ class PlanningValidator:
                 self.errors.append(
                     f"invalid-change-version: {tid} change_version={cv!r}"
                 )
+
+    def check_task_sources(self):
+        """长期 Catalog 不得引用仅供变更期间使用的 OpenSpec changes。"""
+        for task_id, task in self.tasks.items():
+            if _is_temporary_task_source(task.get("task_source")):
+                self.errors.append(f"task-source-temporary: {task_id}")
 
     def check_required_check_ids(self):
         """核对 Task 引用的 Check 确实在 Registry 声明，不执行这些 Check。"""
@@ -1064,6 +1080,8 @@ class PlanningValidator:
                 or path.parts[0] in PRIVATE_ROOTS | {".env"}
             ):
                 raise ValueError(f"task-source-invalid: {task_id}")
+            if _is_temporary_task_source(source):
+                raise ValueError(f"task-source-temporary: {task_id}")
             candidate = self.root / path
             current = self.root
             for part in path.parts:
@@ -1218,6 +1236,7 @@ class PlanningValidator:
         checks = [
             ("all_entity_ids", self.check_all_entity_ids),
             ("valid_versions", self.check_versions),
+            ("task_sources", self.check_task_sources),
             ("required_check_ids", self.check_required_check_ids),
             ("dependency_types", self.check_dependency_types),
             ("dependency_existence", self.check_dependency_existence),

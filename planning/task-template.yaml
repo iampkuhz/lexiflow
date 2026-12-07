@@ -6,7 +6,10 @@ title: <单一可验证的结果>
 priority: P1
 task_version: 1
 change_version: 1.0.0
-task_source: <已批准的 OpenSpec 或任务来源 locator>
+task_source: planning/workstreams.yaml
+# task_source 定位长期任务材料。其他可随普通 Git checkout 取得的长期材料也可使用。
+# 用户驱动的任务用 requirement_ids 关联 planning/requirements.md 的已采纳需求。
+requirement_ids: []
 estimated_minutes: 45
 kind: implementation
 lifecycle_state: DRAFT
@@ -30,4 +33,4 @@ depends_on: []
 # 真实依赖在 depends_on 声明 task_id/type/required_task_version/required_change_version。
 # hard 另需 required_result；contract 另需 contract_name/required_contract_version/required_result。
 # producer 才声明 produced_contracts 的 name/version；真实阶段前置才声明 phase_entry_prerequisite。
-# 发现或替代关系按事实填写 discovered_from/supersedes，批准决策通过 task_source 引用。
+# discovered_from/supersedes 记录 Task 来由或取代，先后约束使用真实 depends_on 边。

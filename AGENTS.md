@@ -2,6 +2,8 @@
 
 先边界，再闭环。
 
+需求见[需求记录](planning/requirements.md)。
+
 ## 护栏
 
 - 每次汇报先读并执行 $feipi-interaction-review-output 的 SKILL.md。
@@ -26,7 +28,7 @@
 
 ## 按需加载共享规则
 
-- 开始任务先读 `harness/README.md`，再按任务加载相关规则，不强制读取全部；长期规范在 `openspec/specs/`，当前变更在 `openspec/changes/`。
+- 开始任务先读 `harness/README.md`，再按任务加载相关规则，不强制读取全部；长期规范在 `openspec/specs/`，本机变更草稿在 `openspec/changes/`。
 - 子任务前读 `harness/agent-policy.md` 的 `codex_model_policy` 与相关协作规则；按完整工作包显式选择模型与 reasoning，遵守范围、时间、并发、身份和用户可见交接边界。
 - 客户端 Session/checkout、委派与独立验收见 `harness/agent-policy.md`；客户端、任务模板与 Catalog 不保存规则副本。
 - 平台自动注入片段仅在真实来源匹配的执行上下文生效，不以共享文件自报身份；作用域见 `harness/agent-policy.md`。

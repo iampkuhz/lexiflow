@@ -8,7 +8,7 @@ Harness 是**人类工程规则**的唯一共享正文；机器可调配置在 `
 | --- | --- | --- |
 | 定界、派发、接手、验收或跨线程协作 | [Agent 协作规则](agent-policy.md)；派发前重读 `codex_model_policy` | [Agent workflow](../docs/scenarios/delegate-work.md)、[Delivery Gate](../docs/reference/delivery-gate.md) |
 | 产品或跨模块实现与架构审查 | [模块边界](module-boundaries.md) 与本次 OpenSpec | [系统边界](../docs/system/modules.md) |
-| 编写版本汇总卡或可执行任务卡 | [任务卡编写规范](task-writing.md) | — |
+| 登记或修订需求，编写版本汇总卡或可执行任务卡 | [任务卡编写规范](task-writing.md) | — |
 | 文档、内嵌图源或本机 skill 接入 | [文档规则](documentation-policy.md)；按触发读取完整 skill | [图文维护](../docs/scenarios/maintain-documentation.md)、[独立工具](../docs/reference/standalone-tools.md) |
 | 调整检查、冻结范围、风险路径或 Python 工具配置 | 相关规则及 [工程配置地图](../docs/reference/configuration.md) | [检查入口索引](../docs/reference/checks.md)、[优化检查](../docs/scenarios/optimize-repository-gates.md) |
 
