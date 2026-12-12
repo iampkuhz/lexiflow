@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from scripts.acceptance.evidence.acceptance_record_store import GATE_RECORD_DIRECTORY
+
 import hashlib
 import json
 import math
@@ -151,7 +153,9 @@ def _extract(
     root: Path, proof: dict[str, Any]
 ) -> tuple[dict[str, Any], bytes, dict[str, Any]]:
     report_desc = proof["verification_report"]
-    report_locator = f"tmp/quality/delivery-gate/current/validations/{proof['validation_id']}/report.json"
+    report_locator = (
+        f"{GATE_RECORD_DIRECTORY}/validations/{proof['validation_id']}/report.json"
+    )
     if (
         not isinstance(report_desc, dict)
         or set(report_desc) != {"locator", "sha256"}

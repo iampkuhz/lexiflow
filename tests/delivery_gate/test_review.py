@@ -121,7 +121,7 @@ class TestAuthorityFreshness(unittest.TestCase):
 
         p = (
             self.f.root
-            / "tmp/quality/delivery-gate/current/validations"
+            / "tmp/quality/delivery-gate/records-v8/validations"
             / self.f.validation_id
             / "record.json"
         )

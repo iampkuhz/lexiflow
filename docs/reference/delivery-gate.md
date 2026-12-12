@@ -37,11 +37,11 @@
 
 发行入口只读由目标仓库 `ops/release/version.txt` 派生的 `tmp/quality/release-workflow/<version>/handoff.json` 及其绑定的请求、runtime request 和候选；不补造无差异开发报告。正式发行资格仍由 Task 必需 Check 命中现有 formal-only 集合派生，独立 validator 执行完整基线，review/check 不重跑。固定输入变化后旧 submission 不能继续使用。
 
-唯一活动 schema 为 submission.v8、validation/review.v6、check.v5。本机 Formal 代码 Task 的 `release_subject` 为 `null`，发行 Task 不伪造开发报告或 diff 附件。不接受 legacy flags、scope confirmation 或自报决策。原 ignored 旧记录保留原始字节，不自动消费。
+唯一活动 schema 为 submission.v8、validation/review.v6、check.v5。本机 Formal 代码 Task 的 `release_subject` 为 `null`，发行 Task 不伪造开发报告或 diff 附件。不接受 legacy flags、scope confirmation 或自报决策。旧 `current/` 目录不进入活动扫描。历史记录保留原始字节。
 
 本机正式记录的角色、原生来源和创建时间是核对输入。记录自填的校验器名称、信任声明和第二份时间戳没有签发效力，当前结构不保存这些字段。
 
-每层记录位于 ignored `tmp/quality/delivery-gate/current/`，并绑定 Task/version、输入、身份与内容哈希。只删除同一冻结父中可完整派生的镜像/子 hash；外部 runtime metadata 与附件 raw hashes 仍独立核对。后续读取会重新核对来源和当前输入；历史 PASS 不覆盖漂移、损坏、歧义依赖或缺失批准。实现细节见 [submit](../../scripts/acceptance/task_operations/submit_task_for_acceptance.py)、[validate](../../scripts/acceptance/task_operations/run_independent_task_validation.py)、[review](../../scripts/acceptance/task_operations/record_independent_task_review.py)、[check](../../scripts/acceptance/task_operations/evaluate_task_acceptance.py)；执行步骤见[编码后执行门禁](../scenarios/run-repository-gates.md)。
+每层记录位于 ignored `tmp/quality/delivery-gate/records-v8/`，并绑定 Task/version、输入、身份与内容哈希。只删除同一冻结父中可完整派生的镜像/子 hash；外部 runtime metadata 与附件 raw hashes 仍独立核对。后续读取会重新核对来源和当前输入；历史 PASS 不覆盖漂移、损坏、歧义依赖或缺失批准。实现细节见 [submit](../../scripts/acceptance/task_operations/submit_task_for_acceptance.py)、[validate](../../scripts/acceptance/task_operations/run_independent_task_validation.py)、[review](../../scripts/acceptance/task_operations/record_independent_task_review.py)、[check](../../scripts/acceptance/task_operations/evaluate_task_acceptance.py)；执行步骤见[编码后执行门禁](../scenarios/run-repository-gates.md)。
 
 候选消费只执行一次固定 Node candidate integrity proof，最后仍重读 Gate 与附件；每次实际 publish 前再次消费并认证新鲜证据。共享的纯 candidate runtime 环境合同不代替消费者两侧真实来源认证。
 

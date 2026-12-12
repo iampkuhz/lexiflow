@@ -94,7 +94,7 @@ class RetiredProducerTests(unittest.TestCase):
             )
         self.assertEqual(path.read_bytes(), before)
         self.assertFalse(
-            (self.f.root / "tmp/quality/delivery-gate/current/submissions").exists()
+            (self.f.root / "tmp/quality/delivery-gate/records-v8/submissions").exists()
         )
 
     def test_old_submission_cannot_validate_or_review(self):
@@ -114,7 +114,7 @@ class RetiredProducerTests(unittest.TestCase):
         with self.assertRaisesRegex(ReviewError, "producer-source-invalid"):
             review(self.f.root, validation_id=val["validation_id"], findings=[])
         self.assertFalse(
-            (self.f.root / "tmp/quality/delivery-gate/current/reviews").exists()
+            (self.f.root / "tmp/quality/delivery-gate/records-v8/reviews").exists()
         )
 
     def test_old_pass_chain_cannot_check_consume_or_prove_candidate(self):

@@ -69,7 +69,7 @@ class TestRecordSafety(unittest.TestCase):
     def test_dangling_record_directories_are_not_treated_as_empty(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            base = root / "tmp/quality/delivery-gate/current"
+            base = root / "tmp/quality/delivery-gate/records-v8"
             base.mkdir(parents=True)
             (base / "submissions").symlink_to(root / "missing-submissions")
             with self.assertRaisesRegex(RecordError, "unsafe-path"):
@@ -95,7 +95,7 @@ class TestRecordSafety(unittest.TestCase):
     def test_link_side_effect_error_rolls_back_owned_final(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            (root / "tmp/quality/delivery-gate/current/submissions").mkdir(parents=True)
+            (root / "tmp/quality/delivery-gate/records-v8/submissions").mkdir(parents=True)
             rid = str(uuid.uuid4())
             locator = delivery_gate_locator("submissions", rid)
             real_link = os.link
@@ -268,7 +268,7 @@ class TestDependencyDagAndApproval(unittest.TestCase):
             "approved_at": "2026-09-21T00:00:00Z",
         }
         publish_json(
-            self.f.root, "tmp/quality/delivery-gate/current/approvals/G1.json", approval
+            self.f.root, "tmp/quality/delivery-gate/records-v8/approvals/G1.json", approval
         )
         approved = check_conditions(self.f.root, submission_id=c1)
         self.assertEqual(approved["result"], "PASS")

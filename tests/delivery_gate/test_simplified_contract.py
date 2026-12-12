@@ -347,5 +347,5 @@ class TestDerivedReviewBinding(unittest.TestCase):
                 with self.assertRaises(ReviewError):
                     self._review()
         self.assertFalse(
-            (self.fixture.root / "tmp/quality/delivery-gate/current/reviews").exists()
+            (self.fixture.root / "tmp/quality/delivery-gate/records-v8/reviews").exists()
         )

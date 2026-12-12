@@ -299,7 +299,7 @@ class DeliveryGateFixture:
         changed = subject_paths(subject)
         patch = publish_bytes(
             self.root,
-            f"tmp/quality/delivery-gate/current/submissions/{sid}.diff.patch",
+            f"tmp/quality/delivery-gate/records-v8/submissions/{sid}.diff.patch",
             review_patch(self.root, risk["base"], changed),
         )
         runtime = make_mock_runtime(PRODUCER_SESSION)
@@ -340,7 +340,7 @@ class DeliveryGateFixture:
             }
         desc = publish_bytes(
             self.root,
-            f"tmp/quality/delivery-gate/current/validations/{vid}/report.json",
+            f"tmp/quality/delivery-gate/records-v8/validations/{vid}/report.json",
             canonical_bytes(report),
         )
         rec = {

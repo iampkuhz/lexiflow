@@ -13,6 +13,7 @@ from scripts.acceptance.evidence.acceptance_actor_identity import (
     verify_authority,
 )
 from scripts.acceptance.evidence.acceptance_record_store import (
+    GATE_RECORD_DIRECTORY,
     RecordError,
     canonical_bytes,
     content_hash,
@@ -196,7 +197,7 @@ def _publish_validation(
     try:
         descriptor = publish_bytes(
             repo,
-            f"tmp/quality/delivery-gate/current/validations/{validation_id}/report.json",
+            f"{GATE_RECORD_DIRECTORY}/validations/{validation_id}/report.json",
             canonical_bytes(report),
         )
         record = {

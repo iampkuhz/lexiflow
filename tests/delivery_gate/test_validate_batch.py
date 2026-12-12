@@ -101,7 +101,7 @@ class ValidateBatchTests(unittest.TestCase):
         self.assertFalse(
             list(
                 (
-                    self.fixture.root / "tmp/quality/delivery-gate/current/validations"
+                    self.fixture.root / "tmp/quality/delivery-gate/records-v8/validations"
                 ).glob("*.json")
             )
         )
@@ -129,7 +129,7 @@ class ValidateBatchTests(unittest.TestCase):
         self.assertTrue(validate_report(self.fixture.root, report))
         descriptor = publish_bytes(
             self.fixture.root,
-            "tmp/quality/delivery-gate/current/validations/terminal-profile/report.json",
+            "tmp/quality/delivery-gate/records-v8/validations/terminal-profile/report.json",
             canonical_bytes(report),
         )
         verify_validation_evidence(

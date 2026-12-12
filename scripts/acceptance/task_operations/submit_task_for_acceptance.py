@@ -12,6 +12,7 @@ from scripts.acceptance.evidence.acceptance_actor_identity import (
     reject_multica_code_gate,
 )
 from scripts.acceptance.evidence.acceptance_record_store import (
+    GATE_RECORD_DIRECTORY,
     RecordError,
     content_hash,
     delivery_gate_locator,
@@ -238,7 +239,7 @@ def submit(
     try:
         patch_descriptor = publish_bytes(
             repo,
-            f"tmp/quality/delivery-gate/current/submissions/{submission_id}.diff.patch",
+            f"{GATE_RECORD_DIRECTORY}/submissions/{submission_id}.diff.patch",
             patch,
         )
         created = datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")

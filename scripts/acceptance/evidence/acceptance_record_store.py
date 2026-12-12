@@ -305,13 +305,16 @@ def publish_bytes(root: Path, locator: str, data: bytes) -> dict[str, str]:
     return _publish_once(root, locator, data)
 
 
+GATE_RECORD_DIRECTORY = "tmp/quality/delivery-gate/records-v8"
+
+
 def delivery_gate_locator(kind: str, record_id: str) -> str:
     """从层级与精确记录 ID 构造受控 Delivery Gate locator。"""
     require_uuid(record_id, kind.rstrip("s"))
     return (
-        f"tmp/quality/delivery-gate/current/submissions/{record_id}.json"
+        f"{GATE_RECORD_DIRECTORY}/submissions/{record_id}.json"
         if kind == "submissions"
-        else f"tmp/quality/delivery-gate/current/{kind}/{record_id}/record.json"
+        else f"{GATE_RECORD_DIRECTORY}/{kind}/{record_id}/record.json"
     )
 
 
@@ -449,7 +452,7 @@ def _list_directory(root: Path, locator: str) -> list[str]:
 def list_submissions(root: Path) -> list[dict[str, Any]]:
     """只列出安全且可校验的送验记录，不推断 latest。"""
     records = []
-    for name in _list_directory(root, "tmp/quality/delivery-gate/current/submissions"):
+    for name in _list_directory(root, f"{GATE_RECORD_DIRECTORY}/submissions"):
         if not name.endswith(".json"):
             continue
         rid = require_uuid(name[:-5], "submission")
@@ -462,7 +465,7 @@ def list_layer(
 ) -> list[dict[str, Any]]:
     """列出指定层的安全记录供状态查询，不改变证据。"""
     matches = []
-    for name in _list_directory(root, f"tmp/quality/delivery-gate/current/{kind}"):
+    for name in _list_directory(root, f"{GATE_RECORD_DIRECTORY}/{kind}"):
         rid = require_uuid(name, kind.rstrip("s"))
         record = load_layer(root, kind, rid)
         if record.get(foreign_key) == value:

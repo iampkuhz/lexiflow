@@ -14,6 +14,7 @@ from scripts.acceptance.evidence.acceptance_actor_identity import (
     verify_authority,
 )
 from scripts.acceptance.evidence.acceptance_record_store import (
+    GATE_RECORD_DIRECTORY,
     RecordError,
     canonical_bytes,
     content_hash,
@@ -233,9 +234,7 @@ class _EvaluationContext:
             )
 
             indexed: dict[str, list[dict[str, Any]]] = {}
-            for name in _list_directory(
-                repo, f"tmp/quality/delivery-gate/current/{kind}"
-            ):
+            for name in _list_directory(repo, f"{GATE_RECORD_DIRECTORY}/{kind}"):
                 rid = name.removesuffix(".json")
                 record = load_layer(repo, kind, rid)
                 sid = record.get("submission_id")
@@ -380,7 +379,7 @@ def _approval(
     gate = requirement.get("previous_gate_id")
     if not isinstance(gate, str) or not re.fullmatch(r"G[1-9][0-9]*", gate):
         return False, {"required": True, "status": "invalid-requirement"}
-    locator = f"tmp/quality/delivery-gate/current/approvals/{gate}.json"
+    locator = f"{GATE_RECORD_DIRECTORY}/approvals/{gate}.json"
     try:
         record = read_json(repo, locator, "user approval")
     except RecordError as exc:

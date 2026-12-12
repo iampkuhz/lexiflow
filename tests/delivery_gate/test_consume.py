@@ -134,7 +134,7 @@ class TestConsumeExisting(unittest.TestCase):
             self.assertEqual(result["check_id"], self.check["check_id"])
 
     def test_missing_check_never_publishes(self):
-        shutil.rmtree(self.f.root / "tmp/quality/delivery-gate/current/checks")
+        shutil.rmtree(self.f.root / "tmp/quality/delivery-gate/records-v8/checks")
         before = _tree(self.f.root)
         result = self._consume_snapshot()
         self.assertEqual(before, _tree(self.f.root))
@@ -144,7 +144,7 @@ class TestConsumeExisting(unittest.TestCase):
         self.assertNotIn("proof", result)
 
     def test_missing_validation_and_review_fail_closed(self):
-        shutil.rmtree(self.f.root / "tmp/quality/delivery-gate/current/validations")
+        shutil.rmtree(self.f.root / "tmp/quality/delivery-gate/records-v8/validations")
         result = self._consume_snapshot()
         self.assertEqual(
             (result["result"], result["reason"]), ("BLOCKED", "validation-missing")
@@ -152,7 +152,7 @@ class TestConsumeExisting(unittest.TestCase):
         self.assertNotIn("proof", result)
 
     def test_missing_review_fail_closed(self):
-        shutil.rmtree(self.f.root / "tmp/quality/delivery-gate/current/reviews")
+        shutil.rmtree(self.f.root / "tmp/quality/delivery-gate/records-v8/reviews")
         result = self._consume_snapshot()
         self.assertEqual(
             (result["result"], result["reason"]), ("BLOCKED", "review-missing")
@@ -408,7 +408,7 @@ class TestConsumeDependencyAndApproval(unittest.TestCase):
             "statement": "Synthetic fixture approval",
             "approved_at": "2026-09-21T00:00:00Z",
         }
-        locator = "tmp/quality/delivery-gate/current/approvals/G1.json"
+        locator = "tmp/quality/delivery-gate/records-v8/approvals/G1.json"
         publish_json(self.f.root, locator, approval)
         self.assertEqual(
             check_conditions(self.f.root, submission_id=self.f.submission_id)["result"],

@@ -75,7 +75,7 @@ class SourceSnapshotTest(unittest.TestCase):
         verify_plan(self.f.root, submission)
         forged = copy.deepcopy(submission)
         forged["diff"] = publish_bytes(
-            self.f.root, "tmp/quality/delivery-gate/current/omitted.patch", b""
+            self.f.root, "tmp/quality/delivery-gate/records-v8/omitted.patch", b""
         )
         with self.assertRaisesRegex(RecordError, "review patch does not cover"):
             verify_plan(self.f.root, forged)
