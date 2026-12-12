@@ -13,8 +13,8 @@ from pathlib import Path
 from typing import Any
 
 from scripts.agents.identity.codex_identity_binding import (
-    _CodexRuntimeBinding,
     CodexRuntimeError,
+    _CodexRuntimeBinding,
 )
 
 PROOF_SCHEMA = "lexiflow.codex-local-session-proof.v2"
@@ -132,7 +132,7 @@ def _metadata(session_id: str) -> tuple[dict[str, Any], str]:
 
 
 def _native_runtime(
-    root: Path, thread_id: str, ancestors: tuple[str, ...] = ()
+    thread_id: str, ancestors: tuple[str, ...] = ()
 ) -> tuple[dict[str, str], list[dict[str, str]]]:
     """按原生父子元数据识别执行者，不把不同 Session 作为验收前置条件。"""
     thread_id = _session_id(thread_id)
@@ -166,9 +166,7 @@ def _native_runtime(
             raise CodexRuntimeError(
                 "runtime-identity-drift", "native parent route differs"
             )
-        parent, parent_sources = _native_runtime(
-            root, parent_id, (*ancestors, thread_id)
-        )
+        parent, parent_sources = _native_runtime(parent_id, (*ancestors, thread_id))
         if session_id not in {thread_id, parent["session_id"]}:
             raise CodexRuntimeError("runtime-route-conflict", "unrelated host session")
         sources.extend(parent_sources)
@@ -240,7 +238,7 @@ def discover(execution_target: str | Path) -> LocalCodexRuntime:
             status="BLOCKED",
         )
     thread_id = _session_id(thread)
-    context, sources = _native_runtime(root, thread_id)
+    context, sources = _native_runtime(thread_id)
     if session and _session_id(session) != context["session_id"]:
         raise CodexRuntimeError(
             "runtime-route-conflict", "Codex session and thread routes differ"
@@ -259,7 +257,7 @@ def discover(execution_target: str | Path) -> LocalCodexRuntime:
 def verify_proof(
     execution_target: str | Path, proof: Any, context: dict[str, Any]
 ) -> None:
-    """消费历史证明时重读原 session 来源，不要求它仍是当前 session。"""
+    """在原 checkout 核对本机工作包证明与原生会话来源。"""
     fields = {"schema_version", "thread_id", "workspace", "sources"}
     if (
         not isinstance(proof, dict)
@@ -270,7 +268,7 @@ def verify_proof(
             "runtime-proof-invalid", "local proof fields are invalid"
         )
     root = _canonical_repository_root(execution_target)
-    expected, sources = _native_runtime(root, _session_id(proof["thread_id"]))
+    expected, sources = _native_runtime(_session_id(proof["thread_id"]))
     if proof["workspace"] != str(root) or proof["sources"] != sources:
         raise CodexRuntimeError("runtime-proof-drift", "local metadata source changed")
     if context != expected:
@@ -283,6 +281,7 @@ def bind_work_package(
     repo_root: str | Path, caller_contract: dict[str, Any]
 ) -> dict[str, Any]:
     """认证当前原生子代理，生成唯一 run 并冻结完整包合同；不接受身份注入。"""
+    from scripts.agents.identity.codex_identity_binding import canonical_json_bytes
     from scripts.agents.work_packages.codex_work_package_publisher import (
         _caller,
         _catalog_tasks,
@@ -291,7 +290,6 @@ def bind_work_package(
         _mkdir,
         _write_exclusive,
     )
-    from scripts.agents.identity.codex_identity_binding import canonical_json_bytes
 
     root = Path(repo_root).resolve()
     caller = _freeze_caller(_caller(caller_contract), _catalog_tasks(root))
