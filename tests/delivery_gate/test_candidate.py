@@ -34,7 +34,6 @@ from tests.delivery_gate.fixtures import (
     DeliveryGateFixture,
     VALIDATOR_SESSION,
     make_mock_runtime,
-    mock_authority,
 )
 
 
@@ -236,18 +235,17 @@ class CandidateChainTests(unittest.TestCase):
         validation_id = str(uuid.uuid4())
         descriptor = publish_bytes(
             self.f.root,
-            f"tmp/quality/delivery-gate/current/validations/{validation_id}/report.json",
+            f"tmp/quality/delivery-gate/records-v8/validations/{validation_id}/report.json",
             canonical_bytes(report),
         )
         runtime = make_mock_runtime(VALIDATOR_SESSION)
         record = {
-            "schema_version": "lexiflow.delivery-gate-validation.v5",
+            "schema_version": "lexiflow.delivery-gate-validation.v6",
             "validation_id": validation_id,
             "submission_id": self.f.submission_id,
             "submission_content_hash": submission["content_hash"],
             "validator_identity": runtime.context,
             "runtime_proof": runtime.proof,
-            "authority": mock_authority(VALIDATOR_SESSION),
             "verification_report": descriptor,
             "frozen_input_fingerprint": submission["verification_freeze"][
                 "input_fingerprint"
@@ -338,7 +336,7 @@ class CandidateChainTests(unittest.TestCase):
         import shutil
 
         shutil.rmtree(
-            self.f.root / "tmp/quality/delivery-gate/current/reviews" / self.f.review_id
+            self.f.root / "tmp/quality/delivery-gate/records-v8/reviews" / self.f.review_id
         )
         self.assertEqual(self._consume()["result"], "BLOCKED")
 
@@ -378,7 +376,7 @@ class CandidateChainTests(unittest.TestCase):
             / f"tmp/quality/verification/{self.report['run_id']}/eng.release.candidate-runtime.stdout.log",
             self.f.root / delivery_gate_locator("reviews", self.f.review_id),
             self.f.root
-            / f"tmp/quality/delivery-gate/current/validations/{self.f.validation_id}/report.json",
+            / f"tmp/quality/delivery-gate/records-v8/validations/{self.f.validation_id}/report.json",
         ]
         for target in paths:
             with self.subTest(target=target.name):

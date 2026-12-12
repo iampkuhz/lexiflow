@@ -29,7 +29,6 @@ from tests.delivery_gate.fixtures import (
     DeliveryGateFixture,
     TASK_ID,
     PRODUCER_SESSION,
-    mock_authority,
     make_mock_runtime,
 )
 
@@ -59,7 +58,7 @@ class LatestGateContractTests(unittest.TestCase):
 
     def test_submission_has_no_same_parent_mirrors_or_confirmation_input(self):
         sub = self.f.create_submission()
-        self.assertEqual(sub["producer"], {"kind": "current-codex-task"})
+        self.assertIsNone(sub["producer"])
         self.assertEqual(
             set(sub["task_subject"]),
             {"schema_version", "task_paths", "dependency_paths"},
@@ -74,7 +73,7 @@ class LatestGateContractTests(unittest.TestCase):
         self.assertEqual(producer_identity(sub), sub["submitter_identity"])
         _verify_producer(self.f.root, sub)
         for producer in (
-            {"kind": "current-codex-task", "identity": sub["submitter_identity"]},
+            {"identity": sub["submitter_identity"]},
             {"kind": "codex-work-package"},
             {"kind": "unknown"},
         ):
@@ -86,11 +85,7 @@ class LatestGateContractTests(unittest.TestCase):
         record = {
             "submitter_identity": runtime.context,
             "runtime_proof": runtime.proof,
-            "authority": mock_authority(PRODUCER_SESSION),
         }
-        self.assertEqual(
-            set(record["authority"]), {"trust_boundary", "verifier", "verified_at"}
-        )
         with patch(
             "scripts.agents.identity.codex_actor_identity.verify_proof", return_value=None
         ) as source:
@@ -108,14 +103,6 @@ class LatestGateContractTests(unittest.TestCase):
                 "source-runtime-proof-drift",
                 verify_authority(self.f.root, record, "submitter_identity"),
             )
-        for key in ("identity_sha256", "proof_sha256"):
-            extra = copy.deepcopy(record)
-            extra["authority"][key] = "a" * 64
-            self.assertIn(
-                "authority-invalid",
-                verify_authority(self.f.root, extra, "submitter_identity"),
-            )
-
     def test_review_has_only_explicit_findings_and_no_overall_decision_input(self):
         self.assertNotIn("decision", inspect.signature(review).parameters)
         self.assertNotIn("decision", inspect.signature(_findings).parameters)
@@ -146,7 +133,7 @@ class LatestGateContractTests(unittest.TestCase):
             for status in ("PASS", "BLOCKED", "FAIL")
         ]
         with patch(
-            "scripts.agents.identity.execution_identity.discover",
+            "scripts.agents.identity.codex_actor_identity.discover",
             return_value=make_mock_runtime(REVIEWER_SESSION),
         ):
             result = review(

@@ -17,6 +17,22 @@ def _output(result: dict) -> int:
     return {"PASS": 0, "BLOCKED": 2, "FAIL": 1}.get(status, 1)
 
 
+def _cmd_handoff(args: argparse.Namespace) -> int:
+    from scripts.agents.identity.multica_handoff import HandoffError, verify_handoff
+
+    try:
+        receipt = verify_handoff(
+            Path(args.repo_root),
+            args.issue,
+            args.handoff_comment,
+            review_id=args.review_comment,
+        )
+    except HandoffError as exc:
+        return _output({"result": "BLOCKED", "reason": str(exc)})
+    print(json.dumps(receipt, ensure_ascii=False, sort_keys=True))
+    return 0
+
+
 def _cmd_submit(args: argparse.Namespace) -> int:
     from scripts.acceptance.task_operations.submit_task_for_acceptance import (
         SubmissionError,
@@ -27,7 +43,7 @@ def _cmd_submit(args: argparse.Namespace) -> int:
         result = submit(
             args.repo_root,
             task_id=args.task_id,
-            change_report_id=args.change_report_id,
+            change_report_id=args.formal_change_report_id,
             release_handoff=args.release_handoff,
             producer_run_id=args.producer_run_id,
         )
@@ -139,10 +155,15 @@ def main(argv: list[str] | None = None, *, root: Path | None = None) -> int:
     parser = argparse.ArgumentParser(prog="scripts.acceptance")
     subparsers = parser.add_subparsers(dest="scenario", required=True)
 
+    handoff = subparsers.add_parser("handoff", help="Check a native Multica handoff")
+    handoff.add_argument("issue")
+    handoff.add_argument("handoff_comment")
+    handoff.add_argument("--review-comment")
+
     submit_parser = subparsers.add_parser("submit", help="Create formal submission")
     submit_parser.add_argument("--task-id", required=True)
     modes = submit_parser.add_mutually_exclusive_group(required=True)
-    modes.add_argument("--change-report-id")
+    modes.add_argument("--formal-change-report-id")
     modes.add_argument(
         "--release-handoff",
         action="store_true",
@@ -189,6 +210,7 @@ def main(argv: list[str] | None = None, *, root: Path | None = None) -> int:
     args = parser.parse_args(argv)
     args.repo_root = str((root or Path(__file__).resolve().parents[2]).resolve())
     handlers = {
+        "handoff": _cmd_handoff,
         "submit": _cmd_submit,
         "validate": _cmd_validate,
         "review": _cmd_review,

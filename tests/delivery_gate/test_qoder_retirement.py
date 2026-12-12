@@ -81,7 +81,7 @@ class RetiredProducerTests(unittest.TestCase):
         before = path.read_bytes()
         with (
             patch(
-                "scripts.agents.identity.execution_identity.discover",
+                "scripts.agents.identity.codex_actor_identity.discover",
                 return_value=make_mock_runtime(PRODUCER_SESSION),
             ),
             self.assertRaisesRegex(SubmissionError, "producer-run-unavailable"),
@@ -94,7 +94,7 @@ class RetiredProducerTests(unittest.TestCase):
             )
         self.assertEqual(path.read_bytes(), before)
         self.assertFalse(
-            (self.f.root / "tmp/quality/delivery-gate/current/submissions").exists()
+            (self.f.root / "tmp/quality/delivery-gate/records-v8/submissions").exists()
         )
 
     def test_old_submission_cannot_validate_or_review(self):
@@ -103,7 +103,7 @@ class RetiredProducerTests(unittest.TestCase):
         self._retire_submission(sub)
         with (
             patch(
-                "scripts.agents.identity.execution_identity.discover",
+                "scripts.agents.identity.codex_actor_identity.discover",
                 return_value=make_mock_runtime(VALIDATOR_SESSION),
             ),
             patch("scripts.acceptance.task_operations.run_independent_task_validation.verify_profiles") as execution,
@@ -114,7 +114,7 @@ class RetiredProducerTests(unittest.TestCase):
         with self.assertRaisesRegex(ReviewError, "producer-source-invalid"):
             review(self.f.root, validation_id=val["validation_id"], findings=[])
         self.assertFalse(
-            (self.f.root / "tmp/quality/delivery-gate/current/reviews").exists()
+            (self.f.root / "tmp/quality/delivery-gate/records-v8/reviews").exists()
         )
 
     def test_old_pass_chain_cannot_check_consume_or_prove_candidate(self):

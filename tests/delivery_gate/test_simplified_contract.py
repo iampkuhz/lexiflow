@@ -292,7 +292,7 @@ class TestDerivedReviewBinding(unittest.TestCase):
         self.fixture.create_submission()
         self.fixture.create_validation()
         self.runtime = patch(
-            "scripts.agents.identity.execution_identity.discover",
+            "scripts.agents.identity.codex_actor_identity.discover",
             return_value=make_mock_runtime(REVIEWER_SESSION),
         )
         self.runtime.start()
@@ -347,5 +347,5 @@ class TestDerivedReviewBinding(unittest.TestCase):
                 with self.assertRaises(ReviewError):
                     self._review()
         self.assertFalse(
-            (self.fixture.root / "tmp/quality/delivery-gate/current/reviews").exists()
+            (self.fixture.root / "tmp/quality/delivery-gate/records-v8/reviews").exists()
         )

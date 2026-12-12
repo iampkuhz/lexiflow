@@ -30,6 +30,7 @@ class AgentModuleBoundaryTest(unittest.TestCase):
             ROOT / "scripts" / "harness" / "codex_work_package.py",
             ROOT / "scripts" / "harness" / "qoder",
             ROOT / "scripts" / "harness" / "codex",
+            AGENTS / "identity" / "execution_identity.py",
         )
         self.assertTrue(all(not path.exists() for path in retired))
         self.assertFalse((AGENTS / "qoder_task.py").exists())

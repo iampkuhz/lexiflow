@@ -40,4 +40,4 @@ Harness 是**人类工程规则**的唯一共享正文；机器可调配置在 `
 
 本机 skill 来自 `CODEX_HOME/skills`（默认 `~/.codex/skills`），不自动下载或修改配置。接入工具只读检查或显式创建 ignored 链接；缺源 BLOCKED、异目标拒绝覆盖，见[独立工具](../docs/reference/standalone-tools.md)。图源按[文档规则](documentation-policy.md)先在 ignored `tmp/diagrams/` 校验、渲染、视觉核对再原样复制；静态检查不代替语义或视觉审阅。
 
-venv、容器与隔离资源见[验证环境](../docs/scenarios/verification-environment.md)。报告与当前正式记录在 ignored `tmp/quality/verification-reports/` 和 `tmp/quality/delivery-gate/current/`；原始历史记录不改写、不自动消费，不进入共享规则。
+venv、容器与隔离资源见[验证环境](../docs/scenarios/verification-environment.md)。报告与当前正式记录在 ignored `tmp/quality/verification-reports/` 和 `tmp/quality/delivery-gate/records-v8/`；原始历史记录不改写、不自动消费，不进入共享规则。

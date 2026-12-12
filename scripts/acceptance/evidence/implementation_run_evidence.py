@@ -58,10 +58,10 @@ def _codex(repo: Path, run_id: str, task: dict[str, Any]) -> dict[str, Any] | No
 
 def resolve_producer(
     repo: Path, task: dict[str, Any], run_id: str | None
-) -> dict[str, Any]:
-    """核对当前主任务或精确 Codex run；显式 run 不得回退为主任务。"""
+) -> dict[str, Any] | None:
+    """仅解析显式委派来源；直接实现沿用同一送验者。"""
     if run_id is None:
-        return {"kind": "current-codex-task"}
+        return None
     try:
         require_uuid(run_id, "producer-run")
     except RecordError as exc:
@@ -75,15 +75,11 @@ def resolve_producer(
 def producer_identity(submission: dict[str, Any]) -> dict[str, Any]:
     """从明确的来源类型派生实现者身份，委派来源不得借 submitter 补缺。"""
     producer = submission.get("producer")
-    if not isinstance(producer, dict):
+    if "producer" not in submission:
         raise ProducerError("producer-source-invalid", "producer missing")
-    if producer.get("kind") == "current-codex-task":
-        if set(producer) != {"kind"}:
-            raise ProducerError(
-                "producer-source-invalid", "Main producer fields are not exact"
-            )
+    if producer is None:
         identity = submission.get("submitter_identity")
-    elif producer.get("kind") == "codex-work-package":
+    elif isinstance(producer, dict) and producer.get("kind") == "codex-work-package":
         identity = producer.get("identity")
     else:
         raise ProducerError("producer-source-invalid", "unknown producer kind")

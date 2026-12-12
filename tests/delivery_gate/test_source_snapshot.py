@@ -55,7 +55,7 @@ class SourceSnapshotTest(unittest.TestCase):
     ):
         self.f.create_verification_report()
         with patch(
-            "scripts.agents.identity.execution_identity.discover",
+            "scripts.agents.identity.codex_actor_identity.discover",
             return_value=make_mock_runtime(PRODUCER_SESSION),
         ):
             created = submit(
@@ -75,7 +75,7 @@ class SourceSnapshotTest(unittest.TestCase):
         verify_plan(self.f.root, submission)
         forged = copy.deepcopy(submission)
         forged["diff"] = publish_bytes(
-            self.f.root, "tmp/quality/delivery-gate/current/omitted.patch", b""
+            self.f.root, "tmp/quality/delivery-gate/records-v8/omitted.patch", b""
         )
         with self.assertRaisesRegex(RecordError, "review patch does not cover"):
             verify_plan(self.f.root, forged)
