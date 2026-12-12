@@ -9,6 +9,7 @@ from typing import Any
 
 from scripts.acceptance.evidence.acceptance_actor_identity import (
     discover_authority,
+    reject_multica_code_gate,
     verify_authority,
 )
 from scripts.acceptance.evidence.acceptance_record_store import (
@@ -81,15 +82,9 @@ def _verify_independence(submission: dict[str, Any], runtime: dict[str, Any]) ->
 
 def _verify_producer(repo: Path, submission: dict[str, Any]) -> None:
     producer = submission.get("producer")
-    if not isinstance(producer, dict):
-        raise ValidationError("producer-source-invalid", "producer missing")
-    if producer.get("kind") == "current-codex-task":
-        if set(producer) != {"kind"}:
-            raise ValidationError(
-                "producer-source-invalid", "Main producer fields are not exact"
-            )
-        # 同记录 submitter authority 已由 _verify_frozen 认证；不是另一个来源。
-    elif producer.get("kind") == "codex-work-package":
+    if "producer" in submission and producer is None:
+        return  # 身份从已认证的 submitter 派生。
+    if isinstance(producer, dict) and producer.get("kind") == "codex-work-package":
         from scripts.acceptance.evidence.implementation_run_evidence import (
             ProducerError,
             resolve_producer,
@@ -106,7 +101,9 @@ def _verify_producer(repo: Path, submission: dict[str, Any]) -> None:
         except (KeyError, RecordError, ProducerError, ValueError) as exc:
             raise ValidationError("producer-source-drift", str(exc)) from None
     else:
-        raise ValidationError("producer-source-invalid", str(producer.get("kind")))
+        raise ValidationError(
+            "producer-source-invalid", "unsupported explicit producer record"
+        )
 
 
 def _verify_frozen(repo: Path, submission: dict[str, Any]) -> dict[str, Any]:
@@ -203,13 +200,12 @@ def _publish_validation(
             canonical_bytes(report),
         )
         record = {
-            "schema_version": "lexiflow.delivery-gate-validation.v5",
+            "schema_version": "lexiflow.delivery-gate-validation.v6",
             "validation_id": validation_id,
             "submission_id": submission_id,
             "submission_content_hash": submission["content_hash"],
             "validator_identity": runtime["identity"],
             "runtime_proof": runtime["proof"],
-            "authority": runtime["authority"],
             "verification_report": descriptor,
             "frozen_input_fingerprint": freeze["input_fingerprint"],
             "gaps": gaps,
@@ -278,11 +274,14 @@ def validate_batch(
             "submission-batch-invalid",
             "submission_ids must contain 1..16 unique non-empty IDs",
         )
-    runtime = _discover_runtime(repo)
     submissions, freezes = [], []
     try:
-        for sid in submission_ids:
-            submission = load_submission(repo, sid)
+        records = [load_submission(repo, sid) for sid in submission_ids]
+        reject_multica_code_gate(
+            all(row["release_subject"] is not None for row in records), ValidationError
+        )
+        runtime = _discover_runtime(repo)
+        for sid, submission in zip(submission_ids, records, strict=True):
             _verify_independence(submission, runtime)
             freeze = _verify_frozen(repo, submission)
             if list_layer(repo, "validations", "submission_id", sid):

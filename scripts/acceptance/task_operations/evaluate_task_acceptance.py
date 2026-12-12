@@ -9,7 +9,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from scripts.acceptance.evidence.acceptance_actor_identity import verify_authority
+from scripts.acceptance.evidence.acceptance_actor_identity import (
+    reject_multica_code_gate,
+    verify_authority,
+)
 from scripts.acceptance.evidence.acceptance_record_store import (
     RecordError,
     canonical_bytes,
@@ -439,6 +442,7 @@ def _evaluate_conditions(
         raise ValueError("candidate consumption cannot publish Gate records")
     try:
         submission = load_submission(repo, submission_id)
+        reject_multica_code_gate(submission["release_subject"] is not None, CheckError)
         # 当前主体字节和来源仍须匹配；此处不执行交付命令。
         from scripts.acceptance.task_operations.run_independent_task_validation import (
             _verify_frozen,

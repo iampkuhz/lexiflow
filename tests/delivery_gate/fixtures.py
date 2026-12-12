@@ -107,14 +107,6 @@ def make_mock_runtime(session_id: str) -> MockRuntime:
     )
 
 
-def mock_authority(session_id: str):
-    return {
-        "trust_boundary": "trusted-local-user-not-platform-cryptographic-attestation",
-        "verifier": "scripts.agents.identity.execution_identity.discover",
-        "verified_at": "2026-09-21T00:00:00Z",
-    }
-
-
 class DeliveryGateFixture:
     def __init__(self):
         self.proof_patch = patch(
@@ -311,9 +303,8 @@ class DeliveryGateFixture:
             review_patch(self.root, risk["base"], changed),
         )
         runtime = make_mock_runtime(PRODUCER_SESSION)
-        authority = mock_authority(PRODUCER_SESSION)
         record = {
-            "schema_version": "lexiflow.delivery-gate-submission.v7",
+            "schema_version": "lexiflow.delivery-gate-submission.v8",
             "submission_id": sid,
             "task_requirements": requirements,
             "risk_assessment": risk,
@@ -322,8 +313,7 @@ class DeliveryGateFixture:
             "diff": patch,
             "submitter_identity": runtime.context,
             "runtime_proof": runtime.proof,
-            "authority": authority,
-            "producer": {"kind": "current-codex-task"},
+            "producer": None,
             "verification_freeze": freeze,
             "task_subject": subject,
             "release_subject": None,
@@ -354,13 +344,12 @@ class DeliveryGateFixture:
             canonical_bytes(report),
         )
         rec = {
-            "schema_version": "lexiflow.delivery-gate-validation.v5",
+            "schema_version": "lexiflow.delivery-gate-validation.v6",
             "validation_id": vid,
             "submission_id": sid,
             "submission_content_hash": sub["content_hash"],
             "validator_identity": make_mock_runtime(VALIDATOR_SESSION).context,
             "runtime_proof": make_mock_runtime(VALIDATOR_SESSION).proof,
-            "authority": mock_authority(VALIDATOR_SESSION),
             "verification_report": desc,
             "frozen_input_fingerprint": sub["verification_freeze"]["input_fingerprint"],
             "gaps": [],
@@ -387,7 +376,7 @@ class DeliveryGateFixture:
         rid = str(uuid.uuid4())
         self.review_id = rid
         rec = {
-            "schema_version": "lexiflow.delivery-gate-review.v5",
+            "schema_version": "lexiflow.delivery-gate-review.v6",
             "review_id": rid,
             "submission_id": sid,
             "validation_id": vid,
@@ -395,7 +384,6 @@ class DeliveryGateFixture:
             "validation_content_hash": val["content_hash"],
             "reviewer_identity": make_mock_runtime(REVIEWER_SESSION).context,
             "runtime_proof": make_mock_runtime(REVIEWER_SESSION).proof,
-            "authority": mock_authority(REVIEWER_SESSION),
             "findings": [
                 {
                     "finding_id": "f",

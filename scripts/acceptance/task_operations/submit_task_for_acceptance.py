@@ -7,7 +7,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from scripts.acceptance.evidence.acceptance_actor_identity import discover_authority
+from scripts.acceptance.evidence.acceptance_actor_identity import (
+    discover_authority,
+    reject_multica_code_gate,
+)
 from scripts.acceptance.evidence.acceptance_record_store import (
     RecordError,
     content_hash,
@@ -71,6 +74,7 @@ def submit(
         raise SubmissionError(
             "submit-mode-conflict", "choose exactly one submission mode"
         )
+    reject_multica_code_gate(release_handoff, SubmissionError)
     submitter = _discover_runtime(repo)
     try:
         requirements = load_task_requirements(repo, task_id)
@@ -99,7 +103,7 @@ def submit(
             if not change_report_id:
                 raise SubmissionError(
                     "change-report-required",
-                    "ordinary submission requires a change report",
+                    "local formal submission requires a change report",
                 )
             report, report_descriptor = read_report(repo, change_report_id)
             subject = None
@@ -129,7 +133,7 @@ def submit(
                 datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
             )
             record = {
-                "schema_version": "lexiflow.delivery-gate-submission.v7",
+                "schema_version": "lexiflow.delivery-gate-submission.v8",
                 "risk_assessment": assessment,
                 "acceptance_plan": plan,
                 "submission_id": submission_id,
@@ -138,7 +142,6 @@ def submit(
                 "diff": None,
                 "submitter_identity": submitter["identity"],
                 "runtime_proof": submitter["proof"],
-                "authority": submitter["authority"],
                 "producer": producer,
                 "verification_freeze": frozen,
                 "task_subject": None,
@@ -240,7 +243,7 @@ def submit(
         )
         created = datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
         record = {
-            "schema_version": "lexiflow.delivery-gate-submission.v7",
+            "schema_version": "lexiflow.delivery-gate-submission.v8",
             "risk_assessment": assessment,
             "acceptance_plan": plan,
             "submission_id": submission_id,
@@ -249,7 +252,6 @@ def submit(
             "diff": patch_descriptor,
             "submitter_identity": submitter["identity"],
             "runtime_proof": submitter["proof"],
-            "authority": submitter["authority"],
             "producer": producer,
             "verification_freeze": frozen,
             "task_subject": subject,

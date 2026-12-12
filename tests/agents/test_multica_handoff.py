@@ -2,14 +2,19 @@
 
 from __future__ import annotations
 
+import io
+import json
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 import uuid
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
+from scripts.acceptance.__main__ import main
 from scripts.agents.identity.multica_handoff import HandoffError, verify_handoff
 
 
@@ -165,6 +170,60 @@ class MulticaHandoffTest(unittest.TestCase):
             self.assertRaisesRegex(HandoffError, "当前验收 Run"),
         ):
             self.verify(review=False)
+
+    def test_public_cli_checks_native_receipt_without_local_actor(self):
+        result = io.StringIO()
+        with (
+            patch(
+                "scripts.agents.identity.codex_actor_identity.discover"
+            ) as local_identity,
+            redirect_stdout(result),
+        ):
+            status = main(
+                [
+                    "handoff",
+                    self.issue_id,
+                    self.handoff_id,
+                    "--review-comment",
+                    self.review_id,
+                ],
+                root=self.verifier,
+            )
+        self.assertEqual(status, 0)
+        self.assertEqual(json.loads(result.getvalue())["commit_id"], self.commit)
+        local_identity.assert_not_called()
+
+    def test_handoff_help_needs_no_formal_dependencies(self):
+        result = subprocess.run(
+            [sys.executable, "-S", "-m", "scripts.acceptance", "handoff", "--help"],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        self.assertIn("handoff_comment", result.stdout)
+
+    def test_old_formal_flag_is_removed_and_native_tasks_never_use_local_actor(self):
+        argv = ["submit", "--task-id", "fixture"]
+        with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as legacy:
+            main([*argv, "--change-report-id", "unused"], root=self.verifier)
+        self.assertEqual(legacy.exception.code, 2)
+
+        output = io.StringIO()
+        with (
+            patch.dict(os.environ, {"MULTICA_DAEMON_PORT": "1"}),
+            patch(
+                "scripts.agents.identity.codex_actor_identity.discover"
+            ) as local_identity,
+            redirect_stdout(output),
+        ):
+            status = main(
+                [*argv, "--formal-change-report-id", "unused"], root=self.verifier
+            )
+        self.assertEqual(status, 2)
+        self.assertEqual(
+            json.loads(output.getvalue())["reason"], "multica-native-handoff-required"
+        )
+        local_identity.assert_not_called()
 
     def test_branch_candidate_without_a_pr(self):
         self.handoff["content"] = f"候选 {self.repo_url}/tree/candidate {self.commit}"

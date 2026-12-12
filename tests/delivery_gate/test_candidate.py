@@ -34,7 +34,6 @@ from tests.delivery_gate.fixtures import (
     DeliveryGateFixture,
     VALIDATOR_SESSION,
     make_mock_runtime,
-    mock_authority,
 )
 
 
@@ -241,13 +240,12 @@ class CandidateChainTests(unittest.TestCase):
         )
         runtime = make_mock_runtime(VALIDATOR_SESSION)
         record = {
-            "schema_version": "lexiflow.delivery-gate-validation.v5",
+            "schema_version": "lexiflow.delivery-gate-validation.v6",
             "validation_id": validation_id,
             "submission_id": self.f.submission_id,
             "submission_content_hash": submission["content_hash"],
             "validator_identity": runtime.context,
             "runtime_proof": runtime.proof,
-            "authority": mock_authority(VALIDATOR_SESSION),
             "verification_report": descriptor,
             "frozen_input_fingerprint": submission["verification_freeze"][
                 "input_fingerprint"

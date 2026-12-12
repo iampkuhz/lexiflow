@@ -99,7 +99,7 @@ Description：
 验证席从自己的 checkout 取该提交，在工单回执位置运行以下只读核对，再按项目入口独立验证。通过后用本轮原生身份发新回执，单独一行写 `验收 <交接评论 ID> <完整 commit ID> PASS`，同时留下实际覆盖和结果。改候选或更正回执时发新的记录。完成本工单仍按现有工作流和项目门禁执行。
 
 ```sh
-python3 -m scripts.agents.identity.multica_handoff <工单> <交接评论 ID>
+python3 -m scripts.acceptance handoff <工单> <交接评论 ID>
 ```
 
 核对两席的回执时加 `--review-comment <验收评论 ID>`。工具读取 Multica 作者及来源 Run，核对工单、不同 Agent、远端引用和当前干净提交，返回本次证据定位。验证者从项目工作流取得实际席位。普通交接只需验证席自己的 checkout，且不签发正式 Delivery Gate PASS。要求正式验收或发行的任务仍消费 [Delivery Gate](../docs/reference/delivery-gate.md) 的冻结记录。

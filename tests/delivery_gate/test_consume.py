@@ -248,14 +248,12 @@ class TestConsumeExisting(unittest.TestCase):
         producer = {
             "identity": self.submission["submitter_identity"],
             "runtime_proof": self.submission["runtime_proof"],
-            "authority": self.submission["authority"],
         }
         _rewrite(
             val_path,
             lambda r: r.update(
                 validator_identity=producer["identity"],
                 runtime_proof=producer["runtime_proof"],
-                authority=producer["authority"],
             ),
         )
         result = self._consume_snapshot()
@@ -268,7 +266,6 @@ class TestConsumeExisting(unittest.TestCase):
             lambda r: r.update(
                 validator_identity=self.validation["validator_identity"],
                 runtime_proof=self.validation["runtime_proof"],
-                authority=self.validation["authority"],
             ),
         )
         review_path = _receipt_path(self.f.root, "reviews", self.review["review_id"])
@@ -277,7 +274,6 @@ class TestConsumeExisting(unittest.TestCase):
             lambda r: r.update(
                 reviewer_identity=self.validation["validator_identity"],
                 runtime_proof=self.validation["runtime_proof"],
-                authority=self.validation["authority"],
             ),
         )
         result = self._consume_snapshot()

@@ -24,7 +24,6 @@ from scripts.acceptance.task_operations.run_independent_task_validation import V
 from tests.delivery_gate.fixtures import (
     DeliveryGateFixture,
     PRODUCER_SESSION,
-    mock_authority,
     make_mock_runtime,
 )
 
@@ -120,7 +119,6 @@ class TestAuthoritySemantics(unittest.TestCase):
         record = {
             "producer_identity": runtime.context,
             "runtime_proof": runtime.proof,
-            "authority": mock_authority(PRODUCER_SESSION),
         }
         with patch(
             "scripts.agents.identity.codex_actor_identity.verify_proof", return_value=None

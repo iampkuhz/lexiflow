@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import argparse
 import json
 import os
 import re
@@ -48,8 +47,29 @@ def _read(repo: Path, *command: str) -> str:
         raise HandoffError(f"无法读取 {command[0]} 的原生记录") from None
 
 
+def in_multica_task() -> bool:
+    """识别 daemon 运行环境，包括只剩部分身份变量的情况。"""
+    return any(
+        os.environ.get(key)
+        for key in ("MULTICA_TASK_ID", "MULTICA_AGENT_ID", "MULTICA_DAEMON_PORT")
+    )
+
+
 def _platform(repo: Path, *args: str) -> Any:
     # 在平台 Run 内走官方注入的 CLI 和凭据。外部读者使用自己的 CLI profile。
+    if in_multica_task() and (
+        not os.environ.get("MULTICA_TOKEN", "").startswith("mat_")
+        or not all(
+            os.environ.get(key)
+            for key in (
+                "MULTICA_TASK_ID",
+                "MULTICA_AGENT_ID",
+                "MULTICA_WORKSPACE_ID",
+                "MULTICA_SERVER_URL",
+            )
+        )
+    ):
+        raise HandoffError("Multica 任务身份不完整，无法使用原生任务凭据")
     cli = os.environ.get("MULTICA_CLI_PATH") or "multica"
     try:
         return json.loads(_read(repo, cli, "issue", *args, "--output", "json"))
@@ -162,7 +182,6 @@ def verify_handoff(
         if agent_id == handoff["author_id"]:
             raise HandoffError("实现席不能验收自己的交接")
     reference, commit_id = _line(handoff, _RECEIPT)
-    _candidate(repo, reference, commit_id)
     result = {
         "issue_id": issue["id"],
         "handoff_id": handoff_id,
@@ -178,25 +197,5 @@ def verify_handoff(
             raise HandoffError("验收回执引用了其他交接或提交")
         result["review_id"] = review_id
         result["reviewer_agent_id"] = review["author_id"]
+    _candidate(repo, reference, commit_id)
     return result
-
-
-def main() -> int:
-    """从当前 checkout 只读核对普通交接回执。"""
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("issue")
-    parser.add_argument("handoff_comment")
-    parser.add_argument("--review-comment")
-    args = parser.parse_args()
-    try:
-        result = verify_handoff(
-            Path.cwd(), args.issue, args.handoff_comment, review_id=args.review_comment
-        )
-    except HandoffError as error:
-        parser.exit(1, f"{error}\n")
-    print(json.dumps(result, ensure_ascii=False, sort_keys=True))
-    return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())
