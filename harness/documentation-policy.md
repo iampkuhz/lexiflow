@@ -26,7 +26,7 @@
 
 本机链接工具只处理 `feipi-plantuml-generate-diagram` 和 `feipi-skill-govern`。后者仅在创建、重构或审计 skill 本身时读取。链接源由 `CODEX_HOME/skills` 解析，默认 `~/.codex/skills`。`local_skills check` 只读，`link` 显式创建 ignored `.agents/skills` 链接。缺源 `BLOCKED`，不同目标拒绝覆盖。不下载，不修改上游或本机配置。
 
-Feitato 的项目安装随目标 checkout 本机提供，不随 Git 签出。LexiFlow 的 Multica 原生 Workflow 由工作区向本 Run 挂载共享 Worker 和该席位的 v3 角色。两类入口均由各自的安装或挂载提供，`local_skills` 的检查和安装范围仅限上段所列工具。选路和接手停点见 [Harness 工程流程入口](README.md#工程流程入口)。
+Feitato 的项目安装随目标 checkout 本机提供，不随 Git 签出。LexiFlow 的 Multica 原生 Workflow 由工作区向本 Run 挂载共享 Worker 和该席位的 v3 角色。两类入口均由各自的安装或挂载提供，`local_skills` 的检查和安装范围仅限上段所列工具。选路和接手停点见 <a href="README.md#工程流程入口">Harness 工程流程入口</a>。
 
 ## 1.5. 复核文档与交接
 
