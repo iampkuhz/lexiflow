@@ -2,7 +2,7 @@ import { openSync, constants, readSync, fstatSync, closeSync } from 'node:fs';
 
 export const LOCK_PATH = 'contracts/versions.lock.json';
 export const SCOPES = Object.freeze(['extension-api', 'sqlite-storage']);
-export const MAX_LOCK_BYTES = 2048;
+const MAX_LOCK_BYTES = 2048;
 const digest = /^[a-f0-9]{64}$/u;
 export function encodeLock(value) {
   return JSON.stringify(Object.fromEntries(SCOPES.map(s => [s, { version: value[s].version, sha256: value[s].sha256 }])), null, 2) + '\n';

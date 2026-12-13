@@ -213,14 +213,7 @@ final class DefaultLexiconRepository implements LexiconRepository {
                   + " FROM lexicon_entry e WHERE e.gloss IS NOT NULL AND e.entry_id IN ("
                   + marks
                   + ") AND EXISTS (SELECT 1 FROM lexicon_dataset d WHERE d.dataset_id=1)",
-              (r, row) ->
-                  new LexiconBrowseEntry(
-                      r.getLong("entry_id"),
-                      r.getString("lemma"),
-                      r.getString("gloss"),
-                      nullableLong(r, "bnc_rank"),
-                      nullableLong(r, "frequency_rank"),
-                      PublishedHintState.ELIGIBLE),
+              (r, row) -> browseEntry(r),
               batch.toArray()));
     }
     return List.copyOf(items);

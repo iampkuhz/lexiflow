@@ -3,6 +3,7 @@ package io.lexiflow.enrichment.application.caption;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
+import io.lexiflow.enrichment.domain.model.AnnotationHint;
 import io.lexiflow.enrichment.domain.model.CaptionIncrementalRequest;
 import io.lexiflow.enrichment.domain.policy.DeterministicHintPolicy;
 import io.lexiflow.lexicon.domain.model.LexiconHintAction;
@@ -29,29 +30,29 @@ class GeneralConstructionTest {
       var phrase = candidate(2, c.get(0), c.get(1), true);
       var other = candidate(3, "sample", "样本", false);
       var candidates = List.of(word, phrase, other);
-      var hints = policy.evaluate(c.get(0) + " sample", 0, c.get(0).length() + 7, 0, candidates);
+      var hints = evaluateHints(c.get(0) + " sample", 0, c.get(0).length() + 7, 0, candidates);
       assertEquals(List.of(c.get(1), "样本"), hints.stream().map(h -> h.chineseGloss()).toList());
       assertEquals("2", hints.getFirst().lexiconEntryId());
       assertNotEquals("1", hints.getFirst().lexiconEntryId());
       assertEquals(
           List.of(c.get(3)),
-          policy.evaluate(c.get(2), 0, c.get(2).length(), 0, candidates).stream()
+          evaluateHints(c.get(2), 0, c.get(2).length(), 0, candidates).stream()
               .map(h -> h.chineseGloss())
               .toList());
       assertEquals(
           List.of(),
-          policy.evaluate(
+          evaluateHints(
               c.get(0).replace(" ", ", "),
               0,
               c.get(0).replace(" ", ", ").length(),
               0,
               List.of(phrase)));
       assertEquals(
-          List.of(), policy.evaluate(c.get(0) + "x", 0, c.get(0).length() + 1, 0, List.of(phrase)));
+          List.of(), evaluateHints(c.get(0) + "x", 0, c.get(0).length() + 1, 0, List.of(phrase)));
       assertEquals(
-          hints, policy.evaluate(c.get(0) + " sample", 0, c.get(0).length() + 7, 0, candidates));
+          hints, evaluateHints(c.get(0) + " sample", 0, c.get(0).length() + 7, 0, candidates));
       var repeated = c.get(0) + " then " + c.get(0);
-      assertEquals(2, policy.evaluate(repeated, 0, repeated.length(), 0, List.of(phrase)).size());
+      assertEquals(2, evaluateHints(repeated, 0, repeated.length(), 0, List.of(phrase)).size());
     }
   }
 
@@ -62,13 +63,13 @@ class GeneralConstructionTest {
       int split = c.get(0).lastIndexOf(' ') + 1;
       var prefix = c.get(0).substring(0, split);
       var suffix = c.get(0).substring(split);
-      assertEquals(List.of(), policy.evaluate(prefix, 0, prefix.length(), 0, List.of(phrase)));
+      assertEquals(List.of(), evaluateHints(prefix, 0, prefix.length(), 0, List.of(phrase)));
       var request = request(segment("old", prefix, false, 0), segment("new", suffix, true, 0));
       var plan = new IncrementalCaptionPlan().plan(request);
       assertEquals(1, plan.size());
       var interval = plan.getFirst();
       var annotations =
-          policy.evaluate(
+          evaluateHints(
               interval.text(),
               interval.contextStart(),
               interval.appendEndOffset(),
@@ -82,14 +83,14 @@ class GeneralConstructionTest {
       assertEquals(c.get(1), hints.getFirst().chineseGloss());
       assertEquals(
           List.of(),
-          policy.evaluate(
+          evaluateHints(
               c.get(0) + " next", 0, c.get(0).length() + 5, c.get(0).length(), List.of(phrase)));
       for (var separate :
           new IncrementalCaptionPlan()
               .plan(request(segment("old", prefix, false, 0), segment("new", suffix, true, 1)))) {
         assertEquals(
             List.of(),
-            policy.evaluate(
+            evaluateHints(
                 separate.text(),
                 separate.contextStart(),
                 separate.appendEndOffset(),
@@ -97,6 +98,15 @@ class GeneralConstructionTest {
                 List.of(phrase)));
       }
     }
+  }
+
+  private List<AnnotationHint> evaluateHints(
+      String text,
+      int start,
+      int end,
+      int requiredEndAfter,
+      List<LexiconHintCandidate> candidates) {
+    return policy.evaluateSelection(text, start, end, requiredEndAfter, candidates, 1500).hints();
   }
 
   private static LexiconHintCandidate candidate(

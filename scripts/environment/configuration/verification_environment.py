@@ -53,6 +53,28 @@ def resolve_check_environment(
     values: dict[str, str] = {}
     details: dict[str, Any] = {}
     missing: list[str] = []
+    explicit_requirements = {
+        "redis-test-endpoint": (
+            "LEXIFLOW_REDIS_TEST_ENDPOINT",
+            "explicit-test-endpoint",
+        ),
+        "candidate-runtime-request": (
+            "LEXIFLOW_CANDIDATE_RUNTIME_REQUEST",
+            "explicit-candidate-request",
+        ),
+        "release-arm64-docker-host": (
+            "LEXIFLOW_RELEASE_ARM64_DOCKER_HOST",
+            "explicit-unix-endpoint",
+        ),
+        "release-gradle-cache": (
+            "LEXIFLOW_RELEASE_GRADLE_CACHE",
+            "explicit-cache-path",
+        ),
+        "release-npm-cache": (
+            "LEXIFLOW_RELEASE_NPM_CACHE",
+            "explicit-cache-path",
+        ),
+    }
     for name in check_decl.get("required_environment", []):
         if name == "python3":
             info = _detect_python()
@@ -72,35 +94,8 @@ def resolve_check_environment(
                 values["PATH"] = os.pathsep.join(
                     [str(home / "bin"), source.get("PATH", "")]
                 ).rstrip(os.pathsep)
-        elif name in {
-            "redis-test-endpoint",
-            "candidate-runtime-request",
-            "release-arm64-docker-host",
-            "release-gradle-cache",
-            "release-npm-cache",
-        }:
-            variable, origin = {
-                "redis-test-endpoint": (
-                    "LEXIFLOW_REDIS_TEST_ENDPOINT",
-                    "explicit-test-endpoint",
-                ),
-                "candidate-runtime-request": (
-                    "LEXIFLOW_CANDIDATE_RUNTIME_REQUEST",
-                    "explicit-candidate-request",
-                ),
-                "release-arm64-docker-host": (
-                    "LEXIFLOW_RELEASE_ARM64_DOCKER_HOST",
-                    "explicit-unix-endpoint",
-                ),
-                "release-gradle-cache": (
-                    "LEXIFLOW_RELEASE_GRADLE_CACHE",
-                    "explicit-cache-path",
-                ),
-                "release-npm-cache": (
-                    "LEXIFLOW_RELEASE_NPM_CACHE",
-                    "explicit-cache-path",
-                ),
-            }[name]
+        elif name in explicit_requirements:
+            variable, origin = explicit_requirements[name]
             value = source.get(variable, "")
             if name != "candidate-runtime-request":
                 value = value.strip()

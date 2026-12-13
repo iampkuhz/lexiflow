@@ -167,7 +167,7 @@ class ReviewedPhrasePublicationTest {
                     .findByForms(persistence.repository().publishedVersion(), forms);
             var actual =
                 new io.lexiflow.enrichment.domain.policy.DeterministicHintPolicy()
-                    .evaluateSelection(form, 0, form.length(), 0, candidates)
+                    .evaluateSelection(form, 0, form.length(), 0, candidates, 1500)
                     .hints();
             assertEquals(
                 List.of(row.chineseGloss()),
@@ -276,7 +276,7 @@ class ReviewedPhrasePublicationTest {
         var actual =
             policy
                 .evaluateSelection(
-                    caption, 0, caption.length(), 0, repository.findByForms(version, forms))
+                    caption, 0, caption.length(), 0, repository.findByForms(version, forms), 1500)
                 .hints();
         assertEquals(
             List.of("不粘锅底的", "有大理石纹的", "另外"), actual.stream().map(h -> h.chineseGloss()).toList());

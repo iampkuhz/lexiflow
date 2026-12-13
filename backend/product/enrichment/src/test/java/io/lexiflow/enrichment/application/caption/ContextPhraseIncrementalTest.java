@@ -67,7 +67,8 @@ class ContextPhraseIncrementalTest {
                                 interval.contextStart(),
                                 interval.appendEndOffset(),
                                 interval.appendStart(),
-                                List.of(phrase))
+                                List.of(phrase),
+                                1500)
                             .hints()
                             .stream())
             .map(h -> h.chineseGloss())

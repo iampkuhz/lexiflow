@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseRuntimeStatus, readRuntimeStatus, RUNTIME_STATUS_URL } from "../build/test-modules/runtime-status.js";
+import { DEFAULT_ORIGIN } from "../build/test-modules/backend-target.js";
+import { parseRuntimeStatus, readRuntimeStatus } from "../build/test-modules/runtime-status.js";
 
 const publishedDataset={releaseId:"release-1",preparationId:"prep-1",ruleId:"rules-1",sqlVersion:"4",sha256:"a".repeat(64)};
 const valid = { softwareVersion:"1.2.3", apiContract:"caption-hints.v5", mode:"formal", ready:true, reason:"OK", datasetVersion:4, publishedDataset };
@@ -20,19 +21,29 @@ test("rejects malformed identities, values, and inconsistent readiness", () => {
   ]) assert.equal(parseRuntimeStatus({...valid,...patch}), undefined);
 });
 
-test("runtime read is bodyless no-store GET and an already cancelled request never fetches", async () => {
-  const original = globalThis.fetch; let captured;
+test("runtime read sends a bodyless no-store GET to the selected origin unless already cancelled", async () => {
+  const original = globalThis.fetch;
+  const calls = [];
   try {
-    globalThis.fetch = async (url, options) => { captured = {url,options}; return {ok:true,json:async()=>valid}; };
-    assert.deepEqual(await readRuntimeStatus(),{ok:true,status:valid});
-    assert.equal(captured.url,RUNTIME_STATUS_URL); assert.equal(captured.options.method,"GET");
-    assert.equal(captured.options.cache,"no-store"); assert.equal(Object.hasOwn(captured.options,"body"),false);
-    assert.equal(captured.options.redirect,"error");
-    assert.equal(captured.options.credentials,"omit");
-    assert.equal(captured.options.referrerPolicy,"no-referrer");
-    const controller = new AbortController(); controller.abort();
-    globalThis.fetch = () => assert.fail("aborted status request must not fetch");
-    assert.deepEqual(await readRuntimeStatus(controller.signal),{ok:false,reason:"network"});
+    globalThis.fetch = async (url, options) => {
+      calls.push({ url, options });
+      return { ok: true, json: async () => valid };
+    };
+    for (const origin of [undefined, "http://localhost:32123"]) {
+      assert.deepEqual(await readRuntimeStatus(undefined, origin), { ok: true, status: valid });
+      const { url, options } = calls.at(-1);
+      assert.equal(url, `${origin ?? DEFAULT_ORIGIN}/api/v1/runtime-status`);
+      assert.equal(options.method, "GET");
+      assert.equal(options.cache, "no-store");
+      assert.equal(Object.hasOwn(options, "body"), false);
+      assert.equal(options.redirect, "error");
+      assert.equal(options.credentials, "omit");
+      assert.equal(options.referrerPolicy, "no-referrer");
+    }
+    const controller = new AbortController();
+    controller.abort();
+    assert.deepEqual(await readRuntimeStatus(controller.signal), { ok: false, reason: "network" });
+    assert.equal(calls.length, 2);
   } finally { globalThis.fetch = original; }
 });
 test("accepts explicit demo and unknown dataset identity without formal readiness", () => {

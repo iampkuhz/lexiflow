@@ -1,5 +1,6 @@
 package io.lexiflow.lexicon.platform.persistence;
 
+import io.lexiflow.sqlite.platform.SqliteSchemaShape;
 import java.io.IOException;
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -112,8 +113,8 @@ public final class SqliteDatasetVerifier {
     // 私有内存库只装载可信结构，不承载产品事实。
     try (var expected = DriverManager.getConnection("jdbc:sqlite::memory:")) {
       SqliteSchemaInitializer.executeTrustedSql(expected, trustedSql);
-      if (!SqliteDatasetPackage.shapeFingerprint(connection)
-          .equals(SqliteDatasetPackage.shapeFingerprint(expected))) throw invalid();
+      if (!SqliteSchemaShape.fingerprint(connection)
+          .equals(SqliteSchemaShape.fingerprint(expected))) throw invalid();
     }
   }
 
