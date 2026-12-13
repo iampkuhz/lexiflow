@@ -20,7 +20,7 @@
 python3 -m scripts.triggers.run_ci_quick_checks quick --base <完整commit>
 ```
 
-新分支没有可比较的前序 commit 时使用 `--all`；本机可用 `plan` 只查看选择，不执行检查。
+有可比较的前序 commit 时按该基线比较合同锁。新分支或手动运行没有可比较的前序 commit 时，先核对当前提交的两个合同锁，再使用 `--all`；预检失败不进入 quick。本机可用 `plan` 只查看选择，不执行检查。
 
 
 ```plantuml
