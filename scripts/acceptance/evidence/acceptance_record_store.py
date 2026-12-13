@@ -305,13 +305,16 @@ def publish_bytes(root: Path, locator: str, data: bytes) -> dict[str, str]:
     return _publish_once(root, locator, data)
 
 
+GATE_RECORD_DIRECTORY = "tmp/quality/delivery-gate/records-v8"
+
+
 def delivery_gate_locator(kind: str, record_id: str) -> str:
     """从层级与精确记录 ID 构造受控 Delivery Gate locator。"""
     require_uuid(record_id, kind.rstrip("s"))
     return (
-        f"tmp/quality/delivery-gate/current/submissions/{record_id}.json"
+        f"{GATE_RECORD_DIRECTORY}/submissions/{record_id}.json"
         if kind == "submissions"
-        else f"tmp/quality/delivery-gate/current/{kind}/{record_id}/record.json"
+        else f"{GATE_RECORD_DIRECTORY}/{kind}/{record_id}/record.json"
     )
 
 
@@ -327,7 +330,6 @@ _RECORD_FIELDS = {
             "diff",
             "submitter_identity",
             "runtime_proof",
-            "authority",
             "producer",
             "verification_freeze",
             "task_subject",
@@ -335,7 +337,7 @@ _RECORD_FIELDS = {
             "created_at",
             "content_hash",
         },
-        "lexiflow.delivery-gate-submission.v7",
+        "lexiflow.delivery-gate-submission.v8",
         "submission_id",
     ),
     "validation": (
@@ -346,7 +348,6 @@ _RECORD_FIELDS = {
             "submission_content_hash",
             "validator_identity",
             "runtime_proof",
-            "authority",
             "verification_report",
             "frozen_input_fingerprint",
             "gaps",
@@ -354,7 +355,7 @@ _RECORD_FIELDS = {
             "created_at",
             "content_hash",
         },
-        "lexiflow.delivery-gate-validation.v5",
+        "lexiflow.delivery-gate-validation.v6",
         "validation_id",
     ),
     "review": (
@@ -367,14 +368,13 @@ _RECORD_FIELDS = {
             "validation_content_hash",
             "reviewer_identity",
             "runtime_proof",
-            "authority",
             "findings",
             "result",
             "created_at",
             "delivery_rerun",
             "content_hash",
         },
-        "lexiflow.delivery-gate-review.v5",
+        "lexiflow.delivery-gate-review.v6",
         "review_id",
     ),
     "check": (
@@ -452,7 +452,7 @@ def _list_directory(root: Path, locator: str) -> list[str]:
 def list_submissions(root: Path) -> list[dict[str, Any]]:
     """只列出安全且可校验的送验记录，不推断 latest。"""
     records = []
-    for name in _list_directory(root, "tmp/quality/delivery-gate/current/submissions"):
+    for name in _list_directory(root, f"{GATE_RECORD_DIRECTORY}/submissions"):
         if not name.endswith(".json"):
             continue
         rid = require_uuid(name[:-5], "submission")
@@ -465,7 +465,7 @@ def list_layer(
 ) -> list[dict[str, Any]]:
     """列出指定层的安全记录供状态查询，不改变证据。"""
     matches = []
-    for name in _list_directory(root, f"tmp/quality/delivery-gate/current/{kind}"):
+    for name in _list_directory(root, f"{GATE_RECORD_DIRECTORY}/{kind}"):
         rid = require_uuid(name, kind.rstrip("s"))
         record = load_layer(root, kind, rid)
         if record.get(foreign_key) == value:

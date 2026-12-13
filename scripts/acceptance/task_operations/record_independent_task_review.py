@@ -9,6 +9,7 @@ import uuid
 
 from scripts.acceptance.evidence.acceptance_actor_identity import (
     discover_authority,
+    reject_multica_code_gate,
     verify_authority,
 )
 from scripts.acceptance.evidence.implementation_run_evidence import (
@@ -194,6 +195,7 @@ def review(
     validation = _load_validation(repo, validation_id)
     submission_id = validation["submission_id"]
     submission = _load_submission(repo, submission_id)
+    reject_multica_code_gate(submission["release_subject"] is not None, ReviewError)
     from scripts.acceptance.task_operations.run_independent_task_validation import (
         _verify_frozen,
     )
@@ -220,7 +222,7 @@ def review(
         raise ReviewError(exc.code, exc.detail) from None
     review_id = str(uuid.uuid4())
     record = {
-        "schema_version": "lexiflow.delivery-gate-review.v5",
+        "schema_version": "lexiflow.delivery-gate-review.v6",
         "review_id": review_id,
         "submission_id": submission_id,
         "validation_id": validation_id,
@@ -228,7 +230,6 @@ def review(
         "validation_content_hash": validation["content_hash"],
         "reviewer_identity": runtime["identity"],
         "runtime_proof": runtime["proof"],
-        "authority": runtime["authority"],
         "findings": reviewed_findings,
         "result": decision,
         "created_at": datetime.now(UTC)

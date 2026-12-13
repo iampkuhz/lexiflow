@@ -17,7 +17,7 @@ class TestCheck(unittest.TestCase):
     def test_hash_tampering_is_blocked(self):
         p = (
             self.f.root
-            / "tmp/quality/delivery-gate/current/validations"
+            / "tmp/quality/delivery-gate/records-v8/validations"
             / self.f.validation_id
             / "record.json"
         )
@@ -40,7 +40,7 @@ class TestCheck(unittest.TestCase):
     def test_missing_bound_validation_evidence_cannot_pass(self):
         (
             self.f.root
-            / "tmp/quality/delivery-gate/current/validations"
+            / "tmp/quality/delivery-gate/records-v8/validations"
             / self.f.validation_id
             / "report.json"
         ).unlink()

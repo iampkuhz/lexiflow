@@ -1,7 +1,10 @@
 from __future__ import annotations
 import contextlib, io, json, os, unittest
 from unittest.mock import patch
-from scripts.acceptance import submit, validate_batch, review, check_conditions
+from scripts.acceptance.task_operations.evaluate_task_acceptance import check_conditions
+from scripts.acceptance.task_operations.record_independent_task_review import review
+from scripts.acceptance.task_operations.run_independent_task_validation import validate_batch
+from scripts.acceptance.task_operations.submit_task_for_acceptance import submit
 from scripts.acceptance.task_operations.show_task_acceptance_status import query_status
 from tests.delivery_gate.fixtures import (
     DeliveryGateFixture,
@@ -83,7 +86,7 @@ class TestActualFourScenarioChain(unittest.TestCase):
                 "PASS",
             )
 
-    @patch("scripts.agents.identity.execution_identity.discover")
+    @patch("scripts.agents.identity.codex_actor_identity.discover")
     def test_daily_report_submit_validate_review_check(self, m):
         m.return_value = make_mock_runtime(PRODUCER_SESSION)
         sub = submit(
@@ -109,7 +112,7 @@ class TestActualFourScenarioChain(unittest.TestCase):
             "PASS",
         )
 
-    @patch("scripts.agents.identity.execution_identity.discover")
+    @patch("scripts.agents.identity.codex_actor_identity.discover")
     def test_public_cli(self, m):
         from scripts.acceptance.__main__ import main
 
@@ -139,7 +142,7 @@ class TestActualFourScenarioChain(unittest.TestCase):
                 "submit",
                 "--task-id",
                 "LF-TSK-TEST-0001",
-                "--change-report-id",
+                "--formal-change-report-id",
                 self.f.report_id,
             ]
         )

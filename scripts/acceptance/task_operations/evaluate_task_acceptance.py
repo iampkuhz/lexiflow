@@ -9,8 +9,12 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from scripts.acceptance.evidence.acceptance_actor_identity import verify_authority
+from scripts.acceptance.evidence.acceptance_actor_identity import (
+    reject_multica_code_gate,
+    verify_authority,
+)
 from scripts.acceptance.evidence.acceptance_record_store import (
+    GATE_RECORD_DIRECTORY,
     RecordError,
     canonical_bytes,
     content_hash,
@@ -230,9 +234,7 @@ class _EvaluationContext:
             )
 
             indexed: dict[str, list[dict[str, Any]]] = {}
-            for name in _list_directory(
-                repo, f"tmp/quality/delivery-gate/current/{kind}"
-            ):
+            for name in _list_directory(repo, f"{GATE_RECORD_DIRECTORY}/{kind}"):
                 rid = name.removesuffix(".json")
                 record = load_layer(repo, kind, rid)
                 sid = record.get("submission_id")
@@ -377,7 +379,7 @@ def _approval(
     gate = requirement.get("previous_gate_id")
     if not isinstance(gate, str) or not re.fullmatch(r"G[1-9][0-9]*", gate):
         return False, {"required": True, "status": "invalid-requirement"}
-    locator = f"tmp/quality/delivery-gate/current/approvals/{gate}.json"
+    locator = f"{GATE_RECORD_DIRECTORY}/approvals/{gate}.json"
     try:
         record = read_json(repo, locator, "user approval")
     except RecordError as exc:
@@ -439,6 +441,7 @@ def _evaluate_conditions(
         raise ValueError("candidate consumption cannot publish Gate records")
     try:
         submission = load_submission(repo, submission_id)
+        reject_multica_code_gate(submission["release_subject"] is not None, CheckError)
         # 当前主体字节和来源仍须匹配；此处不执行交付命令。
         from scripts.acceptance.task_operations.run_independent_task_validation import (
             _verify_frozen,

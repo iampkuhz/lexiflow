@@ -488,7 +488,7 @@ class TestReleaseSubject(unittest.TestCase):
         with self.assertRaises(RecordError):
             read_release_subject(self.root)
 
-    @patch("scripts.agents.identity.execution_identity.discover")
+    @patch("scripts.agents.identity.codex_actor_identity.discover")
     def test_real_catalog_formal_task_can_submit_without_diff(self, discover):
         discover.return_value = make_mock_runtime(PRODUCER_SESSION)
         task = {
@@ -570,7 +570,7 @@ class TestReleaseSubject(unittest.TestCase):
 
         record = load_submission(self.root, result["submission_id"])
         self.assertEqual(
-            record["schema_version"], "lexiflow.delivery-gate-submission.v7"
+            record["schema_version"], "lexiflow.delivery-gate-submission.v8"
         )
         self.assertIsNone(record["change_report"])
         self.assertIsNone(record["diff"])
