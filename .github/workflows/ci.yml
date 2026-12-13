@@ -58,19 +58,25 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          if [ -n "$BASE_SHA" ] && git cat-file -e "$BASE_SHA:contracts/versions.lock.json" 2>/dev/null; then
+          verify_contracts() {
+            local action="$1"
+            shift
             # 先完成固定 Wrapper 的下载，避免首次下载日志混入 SQLite 合同 JSON。
             backend/gradlew --version
             for scope in extension-api sqlite-storage; do
-              node scripts/contracts/version-contract.mjs check --scope "$scope" --base "$BASE_SHA"
+              node scripts/contracts/version-contract.mjs "$action" --scope "$scope" "$@"
             done
-          elif [ -n "$BASE_SHA" ] && git cat-file -e "$BASE_SHA:scripts/contracts/version-contract.mjs" 2>/dev/null; then
-            echo '已有接口工具的基线不允许缺少版本锁' >&2
-            exit 1
-          fi
+          }
           if [ -z "$BASE_SHA" ] || printf '%s' "$BASE_SHA" | grep -Eq '^0+$'; then
+            verify_contracts verify
             xvfb-run -a python -m scripts.triggers.run_ci_quick_checks quick --all
           else
+            if git cat-file -e "$BASE_SHA:contracts/versions.lock.json" 2>/dev/null; then
+              verify_contracts check --base "$BASE_SHA"
+            elif git cat-file -e "$BASE_SHA:scripts/contracts/version-contract.mjs" 2>/dev/null; then
+              echo '已有接口工具的基线不允许缺少版本锁' >&2
+              exit 1
+            fi
             xvfb-run -a python -m scripts.triggers.run_ci_quick_checks quick --base "$BASE_SHA"
           fi
       - name: 构建并冒烟验证扩展程序归档

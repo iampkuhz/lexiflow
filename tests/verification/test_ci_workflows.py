@@ -193,6 +193,57 @@ class WorkflowContractTest(unittest.TestCase):
             self.assertNotIn(banned, run)
         self.assertNotIn("secrets.", (ROOT / ".github/workflows/ci.yml").read_text())
 
+    def test_quick_checks_preflight_both_contracts_without_a_base(self):
+        """在真实 YAML shell 中核对首推预检顺序、失败关闭和固定基线参数。"""
+        steps = workflow("ci.yml")["jobs"]["quick"]["steps"]
+        step = next(step for step in steps if "BASE_SHA" in step.get("env", {}))
+        stubs = r"""
+git() { [ "$1" = cat-file ] && [ "$2" = -e ]; }
+node() {
+    printf '%s\n' "$*"
+    [ "${FAIL_STORAGE:-0}" != 1 ] || [ "$4" != sqlite-storage ]
+}
+xvfb-run() { printf '%s\n' "$*"; }
+"""
+        with tempfile.TemporaryDirectory(prefix="quick-preflight-") as folder:
+            wrapper = Path(folder) / "backend/gradlew"
+            wrapper.parent.mkdir()
+            wrapper.write_text('#!/bin/sh\nprintf "gradle %s\\n" "$*"\n')
+            wrapper.chmod(0o700)
+            for base, fail in (
+                ("", False),
+                ("0" * 40, False),
+                ("", True),
+                ("a" * 40, False),
+            ):
+                with self.subTest(base=base, fail=fail):
+                    result = subprocess.run(
+                        ["bash", "-e", "-c", stubs + step["run"]],
+                        cwd=folder,
+                        env={
+                            **os.environ,
+                            "BASE_SHA": base,
+                            "FAIL_STORAGE": str(int(fail)),
+                        },
+                        capture_output=True,
+                        text=True,
+                        timeout=10,
+                    )
+                    has_base = bool(base.strip("0"))
+                    action = "check" if has_base else "verify"
+                    suffix = f" --base {base}" if has_base else ""
+                    expected = ["gradle --version"] + [
+                        f"scripts/contracts/version-contract.mjs {action} --scope {scope}{suffix}"
+                        for scope in ("extension-api", "sqlite-storage")
+                    ]
+                    if not fail:
+                        expected.append(
+                            "-a python -m scripts.triggers.run_ci_quick_checks quick"
+                            + (suffix if has_base else " --all")
+                        )
+                    self.assertEqual(result.returncode, int(fail), result.stderr)
+                    self.assertEqual(result.stdout.splitlines(), expected)
+
     def test_archive_is_checked_and_loaded_before_upload(self):
         steps = workflow("ci.yml")["jobs"]["quick"]["steps"]
         package = next(step for step in steps if step.get("id") == "package")
