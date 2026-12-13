@@ -41,4 +41,4 @@
 - 结果只用 `PASS`、`BLOCKED`、`FAIL`；必需检查未运行或跳过不得称 `PASS`。
 - 开发自检、完整 Verify、Stop 与 Hook 按 `harness/README.md` 执行；Hook 不锁编辑或 commit，不替代 Formal Gate。
 - `scripts/` 只放跨阶段、稳定且受测的能力；仅当前阶段使用的脚本放 ignored `tmp/phase-tools/<change-id>/`，不得成为公开入口或 Registry 输入。
-- 禁止自动 stage、commit、merge、rebase、reset、stash、force、push；Git 集成/发布须用户明示。
+- Git 交付按 [默认交付与停点](harness/agent-policy.md#git-交付) 执行。

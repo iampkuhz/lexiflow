@@ -154,13 +154,13 @@ Receipt 按不可覆盖记录发布；`status` MUST 只依据调用者指定的 
 - **Then** 只有 `validate` MAY 运行计划中的 checks
 - **And** review/check/consume MUST 只复核绑定证据与当前条件
 
-### Requirement: 显式 Git 生命周期
+### Requirement: Git 交付与角色权限
 
-Harness MUST NOT 自动 stage、commit、merge、rebase、reset、stash、force 或 push；集成与发布必须来自显式用户指令。
+交付负责人 MUST 按 [Git 交付](../../../harness/agent-policy.md#git-交付) 推进至适用停点。Hook 和门禁脚本 MUST NOT 修改 Git index、HEAD 或远端引用。公开发行 MUST 通过现有正式发布授权。
 
 #### Scenario: 子任务完成且有未提交修改
 
-- **Given** 子任务实现与定向检查已经结束
+- **Given** 仅获实现授权的子任务已结束实现与定向检查
 - **When** worker 写入 completion 或回调父会话
 - **Then** 修改 SHALL 保留在当前 checkout
 - **And** worker SHALL NOT 自动改变 index、HEAD 或 remote
