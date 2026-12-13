@@ -502,6 +502,32 @@ workstreams:
       name: phase2-pipeline
       phase: P2
       seed_tasks:
+      - id: LF-TSK-QLT-2576
+        title: 让 LexiFlow 原生 Workflow 从工作区角色入口接手
+        priority: P1
+        task_version: 1
+        change_version: 1.0.0
+        task_source: planning/workstreams.yaml
+        requirement_ids: [LF-REQ-004]
+        estimated_minutes: 45
+        kind: implementation
+        lifecycle_state: READY
+        allowed_files:
+        - harness/README.md
+        - harness/documentation-policy.md
+        - planning/requirements.md
+        - planning/workstreams.yaml
+        forbidden_files: [secrets/**, .local/**, data/**, .env]
+        deliverable: 原生接力与项目安装的接手规则、需求与任务登记、可取回复验的 PR。
+        acceptance_criteria:
+        - 真实接力核对工单、Run、当前处理人、实际 Git 根和候选，再按共享 Worker、对应角色和 Playbook 接手。
+        - 覆盖四席映射。缺必读入口或来源、身份、目标、授权失配时停止依赖动作。
+        - 原建卡探针、显式线程及显式启用入口、未启用会话和现有批准边界可从候选对照。
+        acceptance_evidence:
+        - 原建卡探针、实现席和验证席的真实接手回执、候选完整 SHA、文档与 Catalog 检查结果。
+        validation_command: python3 -m scripts.checks.repository.documentation.check_documentation
+        required_check_ids: [eng.repository.docs, eng.repository.planning]
+        depends_on: []
       - id: LF-TSK-QLT-2575
         title: 补齐验证环境对子解释器的真实交接
         priority: P1

@@ -4,12 +4,22 @@
 
 ## 工程流程入口
 
-- **Multica → 本机 Codex。** 经认证、归属 LexiFlow 且符合本轮授权的工作流交接或显式线程触发，必须走 Feitato Mode。先按[派工与接手](task-writing.md#14-在-multica-触发执行)核对来源、目标和范围。仅看到平台托管片段或卡片状态不算认证或开工授权。
-- **其他会话。** 仅在本轮显式启用 `$feitato-mode` 时走 Feitato Mode。否则直接按下表加载，安装副本是否存在或被客户端列出不改变这条路线。
+**Multica 原生 Workflow。** 从当前已认证的任务上下文和平台回执核对工作区、LexiFlow 项目、工单和实际 Run。确认 Workflow 在建卡时启动分析或经原生换列启动本 Run，执行者与当前阶段处理人一致，本轮授权覆盖任务范围。核对项目绑定的实际 Git 根、仓库和目标分支，再核对约定的起点或待验证的候选版本。托管片段、卡片状态、全局同名 Skill 均不能证明来源、身份或授权。来源核验见[真实身份与回调](agent-policy.md#真实身份与回调)。
 
-走 Feitato Mode 时，完整读取当前 checkout 内的 `.agents/skills/feitato-mode/SKILL.md`，再按任务完整读取所选 Playbook 或 Skill。必读入口缺失、不可读或与所选路线不符时，报告准确路径及 `BLOCKED`，停止依赖它的动作；Multica Run 在原触发线程报告。不用全局同名 Skill，也不降级到未启用路线。
+从本 Run 的实际挂载依次完整读取 `feitato-worker-contract/SKILL.md`、同包 `worker.md`、下表对应 v3 角色的 `SKILL.md` 和该角色命中的 Playbook。进入任务动作前，按 Playbook 和下方「按任务加载」读取适用项目规约与专项 Skill。
 
-两条路线都适用下表。Feitato 不授予权限；与 LexiFlow 项目规则冲突时，按项目规则执行。
+| Workflow 阶段 | v3 角色 Skill |
+| --- | --- |
+| `todo` | `feitato-mode-analyst` |
+| `in_progress` | `feitato-mode-implementer` |
+| `in_review` | `feitato-mode-verifier` |
+| `started_2` | `feitato-mode-coordinator` |
+
+**其他入口。** 非 Workflow 的 Multica 显式线程触发须先核对真实触发、任务归属和授权，再走项目安装的 Feitato Mode。其他会话仅在本轮显式启用 `$feitato-mode` 时走项目安装入口。两种情形都从目标 checkout 完整读取 `.agents/skills/feitato-mode/SKILL.md`，再完整读所选 Playbook 或 Skill。未显式启用的其他会话直接按下表加载。显式线程的来源、目标和范围见[派工与接手](task-writing.md#14-在-multica-触发执行)。
+
+**接手停点。** 来源无法核验，身份、项目、阶段、目标或授权失配，或所选路线的必读入口缺失、不可读或不符时，记为 `BLOCKED`。记录具体缺失路径或失配项及恢复条件，停止依赖动作。Multica Run 在原触发线程报告。必读入口不得用全局同名 Skill 替代，接手受阻时不得改走另一入口。
+
+各入口均执行下表适用的 LexiFlow 规约。Git、正式验收和发布权限分别依据本轮授权及项目门禁。
 
 ## 按任务加载
 
