@@ -66,7 +66,7 @@ class DeterministicHintPolicyTest {
     assertEquals(true, evaluate("americanizes", List.of(block)).hints().isEmpty());
     var selection =
         new DeterministicHintPolicy()
-            .evaluateSelection("americanizes", 0, 12, 0, List.of(hint, block));
+            .evaluateSelection("americanizes", 0, 12, 0, List.of(hint, block), 1500);
     assertEquals(1, selection.ambiguous());
     assertEquals(0, selection.overlapDropped());
   }
@@ -160,7 +160,8 @@ class DeterministicHintPolicyTest {
                 0,
                 text.length(),
                 10,
-                List.of(candidate("bank", "银行"), candidate("give up", "放弃")))
+                List.of(candidate("bank", "银行"), candidate("give up", "放弃")),
+                1500)
             .hints();
     assertEquals(1, hints.size());
     assertEquals(5, hints.getFirst().startOffset());
@@ -170,7 +171,7 @@ class DeterministicHintPolicyTest {
 
   private io.lexiflow.enrichment.domain.model.HintSelectionResult evaluate(
       String text, List<LexiconHintCandidate> candidates) {
-    return policy.evaluateSelection(text, 0, text.length(), 0, candidates);
+    return policy.evaluateSelection(text, 0, text.length(), 0, candidates, 1500);
   }
 
   private static LexiconHintCandidate candidate(String form, String gloss) {

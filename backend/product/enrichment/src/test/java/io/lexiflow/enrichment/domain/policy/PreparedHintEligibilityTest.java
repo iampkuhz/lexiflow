@@ -17,7 +17,7 @@ class PreparedHintEligibilityTest {
         new LexiconHintCandidate(1L, null, 1, caption, LexiconHintAction.BLOCK, null, 0, null);
     assertTrue(
         policy
-            .evaluateSelection(caption, 0, caption.length(), 0, List.of(blocked))
+            .evaluateSelection(caption, 0, caption.length(), 0, List.of(blocked), 1500)
             .hints()
             .isEmpty());
   }

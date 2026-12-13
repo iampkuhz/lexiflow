@@ -287,11 +287,6 @@ public final class SqliteDatasetPackage {
     if (!relations(connection).equals(RELATIONS)) throw invalid();
   }
 
-  /** 对 SQLite catalog 中的全部受控结构定义求确定性摘要。 */
-  static String shapeFingerprint(Connection connection) throws SQLException {
-    return io.lexiflow.sqlite.platform.SqliteSchemaShape.fingerprint(connection);
-  }
-
   private static void createSchema(Connection connection, byte[] sqlBytes)
       throws SQLException, IOException {
     SqliteSchemaInitializer.executeTrustedSql(connection, sqlBytes);

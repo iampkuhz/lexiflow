@@ -87,7 +87,7 @@ class ContextPhrasePolicyTest {
   }
 
   private List<String> glosses(String text, List<LexiconHintCandidate> candidates) {
-    return policy.evaluateSelection(text, 0, text.length(), 0, candidates).hints().stream()
+    return policy.evaluateSelection(text, 0, text.length(), 0, candidates, 1500).hints().stream()
         .map(h -> h.chineseGloss())
         .toList();
   }

@@ -2,7 +2,7 @@
 
 ## 1.1. 唯一正文与读者路径
 
-每项事实只有唯一正文，父页保留目的、核心模型、边界与确定结论，不重复子页细节。生命周期从 `docs/README.md` 导航；系统事实在 `docs/system.md` 与 `docs/system/`，读者任务在 `docs/scenarios/`，参数和入口在 `docs/reference.md` 与 `docs/reference/`，路线图和用户内容分别在 `docs/roadmap/`、`docs/user/`。工程规则仅在 `AGENTS.md` 与 `harness/`，执行状态仅写状态页。
+每项事实只有唯一正文，父页保留目的、核心模型、边界与确定结论，不重复子页细节。生命周期从 `docs/README.md` 导航；系统事实在 `docs/system.md` 与 `docs/system/`，读者任务在 `docs/scenarios/`，参数和入口在 `docs/reference.md` 与 `docs/reference/`，路线图和用户内容分别在 `docs/roadmap/`、`docs/user/`。LexiFlow 工程规则在 `AGENTS.md` 与 `harness/`。Feitato 的通用流程只引用其安装入口，不抄入仓库规约。执行状态仅写状态页。
 
 按任务下钻真实入口、输入输出和失败去向，Reference 按需查阅而非必经步骤。区分执行入口、内部库、机器声明和人工步骤，声明不是执行步骤。只有步骤、字段、命令、示例或诊断确需展开时才拆同名子目录；不设机械模板、数量或篇幅，细节页不复制父页背景。
 
@@ -18,10 +18,18 @@
 
 ## 1.3. 图源工作流与审阅责任
 
-新建或修改图源，以及执行图表校验前，读取本机 `feipi-plantuml-generate-diagram/SKILL.md`。先在 ignored `tmp/diagrams/` 写 draft，按 skill 校验、渲染，将 brief、回执与预览留在同一临时目录；人工核对中文、箭头、分支、终态和布局，无法预览则记 `BLOCKED`。将已校验 draft 完整原样复制为目标 Markdown 的 fenced `plantuml`，复核定界符及来源哈希；图源变化后重新走 draft 流程，不直接改正文图源。
+新建或修改图源，以及执行图表校验前，读取本机 `feipi-plantuml-generate-diagram/SKILL.md`。先在 ignored `tmp/diagrams/` 写 draft，按 skill 校验、渲染，将 brief、回执与预览留在同一临时目录；人工核对中文、箭头、分支、终态、布局及图中的操作入口和时间标注，无法预览则记 `BLOCKED`。将已校验 draft 完整原样复制为目标 Markdown 的 fenced `plantuml`，复核定界符及来源哈希；图源变化后重新走 draft 流程，不直接改正文图源。图源未变不运行渲染器。
 
 图源只在 Markdown 正文；禁止提交或从正文链接 PUML、SVG、PNG 调试产物。`docs/**/diagrams/` 的已有 Markdown 索引仅作导航，不存放新的图源、brief、回执或预览。`docs_check` 只做固定静态检查，不证明中文语义、图像布局或正式 Gate 验收。
 
 ## 1.4. 本机 skill 边界
 
-仅在创建、重构或审计 skill 本身时读取 `feipi-skill-govern/SKILL.md`；普通文档维护不调用 skill 治理。两个受支持 skill 的源由 `CODEX_HOME/skills` 解析，默认 `~/.codex/skills`。`local_skills check` 只读，`link` 显式创建 ignored `.agents/skills` 链接；缺源 `BLOCKED`，不同目标拒绝覆盖，不下载、不修改上游或本机配置。工具可用性不能代替遵守相应 skill 或语义审阅。
+本机链接工具只处理 `feipi-plantuml-generate-diagram` 和 `feipi-skill-govern`。后者仅在创建、重构或审计 skill 本身时读取。链接源由 `CODEX_HOME/skills` 解析，默认 `~/.codex/skills`。`local_skills check` 只读，`link` 显式创建 ignored `.agents/skills` 链接。缺源 `BLOCKED`，不同目标拒绝覆盖。不下载，不修改上游或本机配置。
+
+Feitato 使用当前 checkout 中不随 Git 签出的项目安装副本。它不由 `local_skills` 检查或安装。是否读取及缺项时如何处理，见 [Harness 工程流程入口](README.md#工程流程入口)。
+
+## 1.5. 复核文档与交接
+
+1. 从[文档归属导航](../docs/README.md#14-知识放在哪里)定位正文。核对规则、合同或源码，再更新正文及受影响的引用。改图时先按[图源工作流](#13-图源工作流与审阅责任)处理，包括 mindmap。
+2. 在 IntelliJ Markdown 预览中点开受影响的内链，检查加粗、表格、围栏和图中文字。主导航优先使用相对文件链接。若提示 `Cannot find header to navigate to`，先去掉标题片段测试文件导航，再核对标题。静态锚点通过或存在 HTML alias，不代表 IntelliJ 能定位标题。加粗用 `**短句。** 后文`，标记与加粗文字之间不留空格，结束标记后用空格分隔后文。
+3. 从仓库根运行[文档静态检查](../docs/reference/standalone-tools.md#11-只读检查器)。静态检查不能代替实际点击。需要交付证据时，按[执行门禁场景](../docs/scenarios/run-repository-gates.md)选择入口，文档改动不豁免。
