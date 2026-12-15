@@ -532,8 +532,8 @@ workstreams:
       - id: LF-TSK-QLT-2577
         title: 让原生工程验收在独立检出重核正式证据
         priority: P1
-        task_version: 1
-        change_version: 1.0.0
+        task_version: 2
+        change_version: 1.0.1
         task_source: planning/workstreams.yaml
         requirement_ids: [LF-REQ-005]
         estimated_minutes: 90
@@ -551,15 +551,19 @@ workstreams:
         - scripts/acceptance/evidence/implementation_run_evidence.py
         - scripts/acceptance/evidence/multica_source.py
         - scripts/acceptance/evidence/multica_transfer.py
+        - scripts/acceptance/task_definition/task_acceptance_plan.py
+        - scripts/acceptance/task_operations/evaluate_task_acceptance.py
         - scripts/acceptance/task_operations/record_independent_task_review.py
         - scripts/acceptance/task_operations/run_independent_task_validation.py
         - scripts/acceptance/task_operations/submit_task_for_acceptance.py
+        - scripts/verification/reports/verification_report_store.py
         - tests/delivery_gate/test_multica_delivery.py
         forbidden_files: [secrets/**, .local/**, data/**, .env, backend/product/**, extension/**, ops/release/**]
         deliverable: 原生工程来源核验、受控材料交接和独立检出验收规约。
         acceptance_criteria:
         - 实现与独立验证席从各自检出核对相同仓库、候选、来源和风险计划。
         - 自验、来源未完成、错卡、材料缺失或摘要漂移均拒绝。保留原有本机和发行边界。
+        - 独立审查和最终核验可以在搜索路径、临时目录或工具安装位置不同的检出读取已认证报告，仍拒绝工具内容和必需证据漂移。
         - 实际交付需不同 Agent 的真实接手回执，按计划执行独立验证与审查。
         acceptance_evidence: [原始回执、候选完整提交、独立检查及反例记录。]
         validation_command: python3 -m unittest tests.delivery_gate.test_multica_delivery

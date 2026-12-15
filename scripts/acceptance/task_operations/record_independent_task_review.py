@@ -122,7 +122,9 @@ def _verify_validation(
     if not isinstance(descriptor, dict):
         raise ReviewError("validation-evidence-missing", "report descriptor missing")
     try:
-        verify_validation_evidence(repo, submission, validation)
+        verify_validation_evidence(
+            repo, submission, validation, validator_authority_verified=True
+        )
     except (KeyError, RecordError) as exc:
         raise ReviewError(
             getattr(exc, "code", "validation-evidence-invalid"),

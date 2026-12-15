@@ -1,12 +1,16 @@
 """以真实临时 Git 仓、独立检出和合成平台响应验证正式链，绝不写实际工单。"""
 
+import json
 import os
 import shutil
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 from uuid import uuid4
+
+import yaml
 
 from scripts.acceptance.evidence import multica_source as source
 from scripts.acceptance.evidence.multica_transfer import transfer
@@ -21,6 +25,7 @@ from scripts.acceptance.task_operations.submit_task_for_acceptance import (
     submit,
 )
 from scripts.verification import freeze_inputs, persist_report, verify_profile
+from scripts.verification.reports.verification_report_store import validate_report
 from tests.delivery_gate.fixtures import TASK_ID, DeliveryGateFixture
 
 
@@ -28,9 +33,20 @@ def uid():
     return str(uuid4())
 
 
+class MulticaDeliveryFixture(DeliveryGateFixture):
+    def _write_declarations(self):
+        super()._write_declarations()
+        registry = self.root / "config/engineering/module-checks.yaml"
+        declarations = yaml.safe_load(registry.read_text())
+        for check in declarations["checks"]:
+            if check["check_id"] == "fixture.change":
+                check["transaction_reuse"] = True
+        registry.write_text(yaml.safe_dump(declarations, sort_keys=False))
+
+
 class MulticaDeliveryTest(unittest.TestCase):
     def setUp(self):
-        self.f = DeliveryGateFixture()
+        self.f = MulticaDeliveryFixture()
         self.addCleanup(self.f.cleanup)
         self.root = self.f.root.resolve()
         self.work = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
@@ -168,24 +184,57 @@ class MulticaDeliveryTest(unittest.TestCase):
         package = self.send(validate_root, "validation", "started_2")
         review_root = self.checkout("reviewer")
         transfer(review_root, self.sid, package, export=False)
-        reviewed = review(
-            review_root,
-            validation_id=result["validation_id"],
-            findings=[
+        reviewer_bin = self.work / "review-bin"
+        reviewer_bin.mkdir()
+        reviewer_python = reviewer_bin / "python"
+        reviewer_python.symlink_to(sys.executable)
+        with (
+            patch.dict(
+                os.environ,
                 {
-                    "finding_id": "one",
-                    "severity": "PASS",
-                    "code": "scope",
-                    "evidence": [{"detail": "已核对冻结差异"}],
-                }
-            ],
-        )
+                    "TMPDIR": str(self.work),
+                    "PATH": f"{os.environ['PATH']}:{reviewer_bin}",
+                },
+            ),
+            patch.object(sys, "executable", str(reviewer_python)),
+        ):
+            reviewed = review(
+                review_root,
+                validation_id=result["validation_id"],
+                findings=[
+                    {
+                        "finding_id": "one",
+                        "severity": "PASS",
+                        "code": "scope",
+                        "evidence": [{"detail": "已核对冻结差异"}],
+                    }
+                ],
+            )
         self.assertEqual(reviewed["result"], "PASS")
         package = self.send(review_root, "review", "started_2")
         final = self.checkout("consumer")
         transfer(final, self.sid, package, export=False)
-        decision = check_conditions(final, submission_id=self.sid)
-        self.assertEqual(decision["result"], "PASS", decision)
+        with patch.dict(os.environ, {"TEMP": str(final), "TMP": str(self.work)}):
+            decision = check_conditions(final, submission_id=self.sid)
+            self.assertEqual(decision["result"], "PASS", decision)
+            archived_report = next(
+                (final / "tmp/quality/delivery-gate/current/validations").glob(
+                    "*/report.json"
+                )
+            )
+            with self.assertRaisesRegex(
+                ValueError, "verification report check invalid"
+            ):
+                validate_report(final, json.loads(archived_report.read_text()))
+        different_python = reviewer_bin / "different-python"
+        different_python.write_bytes(b"different executable bytes\n")
+        different_python.chmod(0o755)
+        with patch.object(sys, "executable", str(different_python)):
+            decision = check_conditions(final, submission_id=self.sid)
+            self.assertNotEqual(decision["result"], "PASS", decision)
+        with patch.dict(os.environ, {"TZ": "Pacific/Honolulu"}):
+            decision = check_conditions(final, submission_id=self.sid)
+            self.assertNotEqual(decision["result"], "PASS", decision)
         self.comments[0]["revision"] = 2
         self.assertNotEqual(
             check_conditions(final, submission_id=self.sid)["result"], "PASS"

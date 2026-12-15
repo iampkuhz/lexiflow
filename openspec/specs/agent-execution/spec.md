@@ -108,6 +108,13 @@ Codex 原生子代理同时最多 MUST 遵守 `harness/agent-policy.md` 的并�
 - **Then** 验证席 SHALL 重新核对来源、候选和输入，执行原计划，按实际风险要求独立审查
 - **And** 修订回执、错工单、错提交、来源未完成、缺附件、自验或检查失败 MUST NOT 产生正式通过
 
+#### Scenario: 在独立环境复核已发布验证报告
+
+- **Given** 验证席已完成，原始回执绑定正式记录及报告字节
+- **When** 独立审查或最终核验重读已认证的原生工程验证报告
+- **Then** 报告读取 SHALL 容许接收方命令搜索路径、临时目录及工具安装位置变化，继续核对已记录的工具内容与选型、其他环境分量、输入、结果、原始输出及受控服务清理回执
+- **And** 报告发布、送验开发报告读取、本机会话、发行和同事务复用 MUST 保持其严格核验规则
+
 ### Requirement: 风险计划驱动的 Delivery Gate
 
 Delivery Gate 的公开交付入口 MUST 是 `python3 -m scripts.acceptance submit|validate|review|check|status`，另提供只读 `consume-existing` 与 `consume-candidate`。调用者 MUST NOT 自报执行者身份或审批权限；MUST NOT 从 stdout、callback、exit code、Task 名称或 latest 文件推断 PASS、授权或真实身份。
