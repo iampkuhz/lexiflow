@@ -564,6 +564,33 @@ workstreams:
         required_check_ids:
         - eng.repository.docs
         depends_on: []
+      - id: LF-TSK-QLT-2578
+        title: 按项目资源和事件恢复已授权工单
+        priority: P1
+        task_version: 1
+        change_version: 1.0.0
+        task_source: planning/workstreams.yaml
+        requirement_ids: [LF-REQ-006]
+        estimated_minutes: 40
+        kind: implementation
+        lifecycle_state: READY
+        allowed_files:
+        - harness/README.md
+        - harness/agent-policy.md
+        - harness/task-writing.md
+        - planning/requirements.md
+        - planning/workstreams.yaml
+        forbidden_files: [secrets/**, .local/**, data/**, .env]
+        deliverable: 工单授权、资源选择、原生等待与恢复的项目规约。
+        acceptance_criteria:
+        - 托管检出不要求固定本机目录，明确绑定目录时不得改走其他入口。
+        - 仅登记无启动，获准的原生接力不叠加派发，前置取消或单卡事件不能替代交付。
+        - 核对写域释放、角色与资源失配、重复接手、正式验证和发布审批边界。
+        acceptance_evidence:
+        - 文档与任务登记检查、原生接手和等待路径的独立核对记录。
+        validation_command: python3 -m scripts.checks.repository.documentation.check_documentation
+        required_check_ids: [eng.repository.docs, eng.repository.planning]
+        depends_on: []
       - id: LF-TSK-QLT-2574
         title: 在现有Catalog入口精确读取任务及其依赖上下文
         priority: P1

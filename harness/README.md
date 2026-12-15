@@ -13,6 +13,8 @@
 
 ## 按任务加载
 
+**原生恢复事件。** 原生解阻、单卡唤醒和失败回调按<a href="task-writing.md#14-在-multica-触发执行">派工与接手</a>复核。此类 Run 的来源凭证是实际事件、目标工单、执行身份和当前有效的阶段或唤醒绑定。核实工作区、项目、授权、Git 目标和候选后，读取工作区 `feitato-worker-contract`、实际挂载的对应角色及所选 Playbook。无需补造触发评论、重新建卡或在检出内安装总 Mode。无处理人的等待列只由已核实的原接手人或事件指定席核查。来源、绑定、挂载或权限失配时停在相应动作，记录缺项，不换入口绕过。显式线程仍走项目安装。
+
 | 当前任务 | 必须按需读取 | 操作与实现导航 |
 | --- | --- | --- |
 | 定界、派发、接手、验收、跨线程协作或遇到平台自动注入片段 | [Agent 协作规则](agent-policy.md)；派发前重读 [`codex_model_policy`](agent-policy.md#codex_model_policy) | [Agent workflow](../docs/scenarios/delegate-work.md)、[Delivery Gate](../docs/reference/delivery-gate.md) |
