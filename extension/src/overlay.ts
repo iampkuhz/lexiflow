@@ -26,6 +26,7 @@ export function visibleSegments(player: HTMLElement): HTMLElement[] {
     });
 }
 export type PreferenceView = { ready: boolean; hiddenIds: Set<string>; message: string };
+type RowSource = { text: string; tailKey: string; compactTail?: string };
 export type PresentedLine = { subtitleKey: string; segmentKeys: string[]; positionMs: number | null; text: string };
 export type RenderedLine = PresentedLine & { start: number; end: number; caption: string; hints: Array<{ startOffset: number; endOffset: number; chineseGloss: string }> };
 export type OverlayPresentation = { shown: number; lines: RenderedLine[]; hintEntryIds: string[] };
@@ -42,9 +43,10 @@ export class BilingualOverlay {
   private lineLimitChanged = false;
   private cueLayout?: { text: string; cut: number; width: number; font: string; shared: boolean; compact: boolean };
   private nativeRows: string[] = [];
+  private retainedLead?: HTMLElement;
   private fittedGeometry = "";
   private textWidth?: CanvasRenderingContext2D;
-  private readonly rowSourceText = new WeakMap<HTMLElement, string>();
+  private readonly rowSources = new WeakMap<HTMLElement, RowSource>();
   private gapTimer?: ReturnType<typeof setTimeout>;
   private motionUntil = 0;
   private motionScale = 1;
@@ -96,6 +98,7 @@ export class BilingualOverlay {
     this.player?.classList.remove("lexiflow-inline-active");
     this.host?.remove();
     this.host = this.line = this.viewport = this.status = this.player = undefined;
+    this.retainedLead = undefined;
     this.shownHintKeys.clear(); this.reportedPresentationHints.clear(); this.presented.clear();
     this.lastPresentation = { shown: 0, lines: [], hintEntryIds: [] };
   }
@@ -106,7 +109,7 @@ export class BilingualOverlay {
   }
 
   /** Compact the visual layout without changing native offsets, lookup or timestamps. */
-  private layoutRows(source: CaptionSource, hints: readonly Hint[]): number[] {
+  private layoutRows(source: CaptionSource, hints: readonly Hint[], anchor: (offset: number) => string): number[] {
     const { caption } = source;
     const boundaries = [0, ...source.lineBreaks.filter(value => value > 0 && value < caption.length), caption.length];
     const native = boundaries.slice(0, -1).map((start, i) => caption.slice(start, boundaries[i + 1]).trim());
@@ -116,15 +119,36 @@ export class BilingualOverlay {
     const sameCue = prior?.text === caption && prior.cut === cut;
     const shared = sameCue ? prior.shared : native.length === 2 && this.nativeRows.length === 2 &&
       this.nativeRows[1] === native[0] && this.nativeRows[0] !== native[0];
+    const geometry = this.layoutGeometry();
+    if (!line || !this.singleWindow || source.windowBreaks?.length || this.lineLimitChanged || this.fittedGeometry !== geometry) {
+      this.retainedLead = undefined;
+    } else {
+      const incoming = prior?.text !== caption
+        ? line.querySelector<HTMLElement>(":scope > .caption-row:last-child:not([data-history])") : undefined;
+      for (const row of [this.retainedLead, incoming]) {
+        if (!row || row.parentElement !== line) continue;
+        const painted = this.rowSources.get(row);
+        if (!painted) continue;
+        // 原生首行可先消失一帧。此时仅剩合并行的后半段，也要保留整行。
+        for (const end of boundaries.slice(1).reverse()) {
+          const prefix = caption.slice(0, end).trimEnd();
+          const fullRow = end < caption.length && prefix === painted.text;
+          if (!fullRow && prefix !== painted.compactTail) continue;
+          // 相邻行可能同文。用末词的片段身份区分两次出现，避免把当前行误升为旧行。
+          if (anchor(prefix.length - 1) !== painted.tailKey) continue;
+          this.retainedLead = row;
+          this.nativeRows = native;
+          this.cueLayout = { text: caption, cut, width: 0, font: "", shared, compact: false };
+          return [0, ...boundaries.filter(boundary => boundary >= end)];
+        }
+      }
+      this.retainedLead = undefined;
+    }
     this.nativeRows = native;
     if (!this.capacityHasHistory || !line || native.length !== 2 || source.windowBreaks?.length ||
         shared || native.some(text => /^(?:>>\s*|[-–—]\s+)/u.test(text))) {
       this.cueLayout = { text: caption, cut, width: 0, font: "", shared, compact: false };
       return boundaries;
-    }
-    if (!line.style.fontSize && this.player) {
-      const segment = visibleSegments(this.player)[0];
-      if (segment) line.style.fontSize = getComputedStyle(segment).fontSize;
     }
     const style = getComputedStyle(line);
     const font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
@@ -150,7 +174,7 @@ export class BilingualOverlay {
   }
 
   needsLayout(): boolean {
-    return this.capacityHasHistory && !!this.line?.textContent && this.fittedGeometry !== this.layoutGeometry();
+    return !!this.line?.textContent && this.fittedGeometry !== this.layoutGeometry();
   }
 
   render(view: StreamView, preferences: PreferenceView, source?: CaptionSource): number {
@@ -159,7 +183,7 @@ export class BilingualOverlay {
     const host = this.ensure();
     if (!host || !this.line) { this.lastPresentation = { shown: 0, lines: [], hintEntryIds: [] }; return 0; }
     if (!source) {
-      this.singleWindow = false; this.cueLayout = undefined; this.nativeRows = []; this.fittedGeometry = "";
+      this.singleWindow = false; this.cueLayout = undefined; this.nativeRows = []; this.retainedLead = undefined; this.fittedGeometry = "";
       this.reportedPresentationHints.clear();
       host.dataset.lexiflowState = "idle";
       if (this.status) this.status.textContent = "";
@@ -168,8 +192,7 @@ export class BilingualOverlay {
       if (this.player?.classList.contains("lexiflow-inline-active")) this.player.classList.remove("lexiflow-inline-active");
       this.lastPresentation = { shown: 0, lines: [], hintEntryIds: [] }; return 0;
     }
-    const existing = new Map(Array.from(this.line.querySelectorAll<HTMLElement>(".caption-row:not([data-history]) [data-node-key]"))
-      .map(node => [node.dataset.nodeKey!, node]));
+    this.position();
     const segments = view.event ? snapshotSegments(view.event.request.currentSnapshot) : [];
     const anchor = (offset: number): string => {
       let base = 0;
@@ -203,28 +226,33 @@ export class BilingualOverlay {
     };
     const matchesSnapshot = !!view.event && source.caption === snapshotText(view.event.request.currentSnapshot);
     const possibleHints = matchesSnapshot ? view.hints ?? [] : [];
-    const hints = preferences.ready ? possibleHints.filter(hint => !preferences.hiddenIds.has(hint.lexiconEntryId) &&
+    const eligibleHints = preferences.ready ? possibleHints.filter(hint => !preferences.hiddenIds.has(hint.lexiconEntryId) &&
       (!touchesFrozen(hint) || this.shownHintKeys.has(hintKey(hint)))) : [];
     const layoutOnly = this.cueLayout?.text === source.caption;
-    const boundaries = this.layoutRows(source, hints);
+    const boundaries = this.layoutRows(source, eligibleHints, anchor);
+    const retained = this.retainedLead;
+    const newStart = retained ? boundaries[1] : 0;
+    const hints = eligibleHints.filter(hint => hint.startOffset >= newStart);
+    const existing = new Map(Array.from(this.line.querySelectorAll<HTMLElement>(".caption-row:not([data-history]) [data-node-key]"))
+      .filter(node => !retained?.contains(node)).map(node => [node.dataset.nodeKey!, node]));
     const geometryChanged = layoutOnly && this.fittedGeometry !== this.layoutGeometry();
     this.fittedGeometry = this.layoutGeometry();
     const desired = Array.from({ length: boundaries.length - 1 }, () => [] as HTMLElement[]);
     const rowTexts = boundaries.slice(0, -1).map((start, index) => source.caption.slice(start, boundaries[index + 1]).trim());
     const actualHintKeys = new Set(hints.map(hintKey));
+    const retainedGlosses = Array.from(retained?.querySelectorAll<HTMLButtonElement>(".gloss") ?? []);
+    let retainedHintCount = 0;
+    for (const gloss of retainedGlosses) {
+      if (preferences.hiddenIds.has(gloss.dataset.entryId!)) gloss.remove();
+      else { actualHintKeys.add(gloss.dataset.nodeKey!.slice("gloss:".length)); retainedHintCount++; }
+    }
+    const shown = hints.length + retainedHintCount;
     const newlyPresentedHints = hints.filter(hint => !this.reportedPresentationHints.has(hintKey(hint)));
     for (const key of [...this.reportedPresentationHints]) if (!actualHintKeys.has(key)) this.reportedPresentationHints.delete(key);
     for (const hint of newlyPresentedHints) this.reportedPresentationHints.add(hintKey(hint));
-    host.dataset.lexiflowState = view.state === "ready" && !hints.length ? "no-pending" : view.state;
+    host.dataset.lexiflowState = view.state === "ready" && !shown ? "no-pending" : view.state;
     if (this.status) {
-      this.status.textContent = view.runtimeFailure === "initializing" ? "服务正在初始化，英文字幕保持显示。"
-        : view.runtimeFailure === "incompatible" ? "服务/API/资料身份不兼容，英文字幕保持显示。"
-        : view.runtimeFailure === "unavailable" ? "服务不可用，英文字幕保持显示。"
-        : view.state === "waiting" ? "正在检查服务状态，英文字幕保持显示。"
-        : view.runtimeMode === "demo" ? "演示模式 · 非正式就绪。"
-        : !preferences.ready && view.event ? preferences.message
-        : view.state === "no-pending" || (view.state === "ready" && !hints.length) ? "当前字幕没有可显示的词汇提示。"
-        : "";
+      this.status.textContent = preferences.message || (view.runtimeMode === "demo" ? "演示模式 · 非正式就绪。" : "");
     }
     const span = (start: number, end: number, className = ""): void => {
       if (start === end) return;
@@ -236,7 +264,8 @@ export class BilingualOverlay {
       node.dataset.nodeKey = key;
       node.className = className; node.setAttribute("aria-hidden", "true");
       if (node.textContent !== text) node.textContent = text;
-      const row = boundaries.findIndex((value, index) => index < desired.length && start >= value && start < boundaries[index + 1]);
+      const rowOffset = Math.max(start, newStart);
+      const row = boundaries.findIndex((value, index) => index < desired.length && rowOffset >= value && rowOffset < boundaries[index + 1]);
       desired[Math.max(0, row)].push(node);
     };
     const english = (start: number, end: number): void => {
@@ -248,7 +277,8 @@ export class BilingualOverlay {
       }
       span(cursor, end);
     };
-    let offset = 0;
+    const spaceBeforeNewRow = retained && source.caption[newStart - 1] === " " && !retained.textContent?.endsWith(" ");
+    let offset = spaceBeforeNewRow ? newStart - 1 : newStart;
     const hintNodes = new Map<Hint, HTMLButtonElement>();
     for (const hint of hints) {
       const term = source.caption.slice(hint.startOffset, hint.endOffset);
@@ -270,7 +300,7 @@ export class BilingualOverlay {
     }
     english(offset, source.caption.length);
     const singleWindow = !source.windowBreaks?.length;
-    this.renderRows(desired, boundaries, anchor, rowTexts, layoutOnly, geometryChanged, this.singleWindow && singleWindow, preferences.hiddenIds);
+    this.renderRows(desired, boundaries, anchor, rowTexts, layoutOnly, geometryChanged, this.singleWindow && singleWindow, preferences.hiddenIds, retained);
     if (matchesSnapshot && !document.hidden) {
       this.observeVocabulary(keys, possibleHints.map(hint => ({
         entryId: hint.lexiconEntryId, version: hint.lexiconVersion, segmentKey: anchor(hint.startOffset),
@@ -280,13 +310,12 @@ export class BilingualOverlay {
       })));
     }
     this.singleWindow = singleWindow;
-    this.position();
     if (!this.player?.classList.contains("lexiflow-inline-active")) this.player?.classList.add("lexiflow-inline-active");
     const lines: RenderedLine[] = [];
     const addRow = (row: HTMLElement): void => {
       const rowKey = row.dataset.rowKey;
       const lineIndex = boundaries.findIndex((value, index) => index < boundaries.length - 1 && anchor(value) === rowKey);
-      if (lineIndex < 0) {
+      if (row === retained || lineIndex < 0) {
         const prior = rowKey ? this.presented.get(rowKey) : undefined;
         if (prior) lines.push(prior as RenderedLine);
         return;
@@ -312,8 +341,8 @@ export class BilingualOverlay {
     for (const row of Array.from(this.outgoing?.querySelectorAll<HTMLElement>(".caption-row:not([data-history])") ?? [])) addRow(row);
     for (const line of lines) this.presented.set(line.subtitleKey, line);
     while (this.presented.size > 64) this.presented.delete(this.presented.keys().next().value!);
-    this.lastPresentation = { shown: hints.length, lines, hintEntryIds: newlyPresentedHints.map(hint => hint.lexiconEntryId) };
-    return hints.length;
+    this.lastPresentation = { shown, lines, hintEntryIds: newlyPresentedHints.map(hint => hint.lexiconEntryId) };
+    return shown;
   }
 
   takePresentation(): OverlayPresentation { const receipt = this.lastPresentation; this.lastPresentation = { shown: 0, lines: [], hintEntryIds: [] }; return receipt; }
@@ -324,7 +353,7 @@ export class BilingualOverlay {
 
   position(): void {
     this.syncMotionRate();
-    if (!this.host || !this.line?.textContent || !this.player) return;
+    if (!this.host || !this.line || !this.player) return;
     const segments = visibleSegments(this.player);
     if (!segments.length) return;
     const playerBox = this.player.getBoundingClientRect();
@@ -406,30 +435,33 @@ export class BilingualOverlay {
     this.rowAnimations.push(animation);
   }
 
-  private renderRows(desired: HTMLElement[][], boundaries: number[], anchor: (offset: number) => string, rowTexts: string[], layoutOnly: boolean, geometryChanged: boolean, singleWindow: boolean, suppressed: Set<string>): void {
+  private renderRows(desired: HTMLElement[][], boundaries: number[], anchor: (offset: number) => string, rowTexts: string[], layoutOnly: boolean, geometryChanged: boolean, singleWindow: boolean, suppressed: Set<string>, retained?: HTMLElement): void {
     const line = this.line, viewport = this.viewport;
     if (!line || !viewport) return;
     const oldRows = Array.from(line.querySelectorAll<HTMLElement>(":scope > .caption-row"));
     const oldActive = oldRows.filter(row => row.dataset.history === undefined);
     const oldByKey = new Map(oldActive.map(row => [row.dataset.rowKey!, row]));
-    const used = new Set<HTMLElement>();
+    const used = new Set<HTMLElement>(retained ? [retained] : []);
     const rows = desired.map((_, index) => {
+      if (index === 0 && retained) return retained;
       const key = anchor(boundaries[index]), text = rowTexts[index];
       const anchored = oldByKey.get(key);
       const exact = anchored && !used.has(anchored) &&
-        (!key.startsWith("text-") || this.rowSourceText.get(anchored) === text) ? anchored : undefined;
+        (!key.startsWith("text-") || this.rowSources.get(anchored)?.text === text) ? anchored : undefined;
       // The immediate English render can precede its snapshot identity. Rekey in
       // place on confirmation, but never reuse different text at a provisional offset.
-      const provisional = oldActive.find(row => !used.has(row) && this.rowSourceText.get(row) === text &&
+      const provisional = oldActive.find(row => !used.has(row) && this.rowSources.get(row)?.text === text &&
         (key.startsWith("text-") || row.dataset.rowKey?.startsWith("text-")));
       const row = exact ?? provisional ?? document.createElement("span");
       row.className = "caption-row"; row.dataset.rowKey = key;
-      this.rowSourceText.set(row, text); used.add(row);
+      this.rowSources.set(row, { text, tailKey: anchor(boundaries[index] + text.length - 1),
+        compactTail: this.cueLayout?.compact ? this.nativeRows.at(-1) : undefined });
+      used.add(row);
       return row;
     });
     const sameRows = rows.length === oldRows.length && rows.every((row, index) => row === oldRows[index]);
     const contents = rows.map(row => row.querySelector<HTMLElement>(":scope > .row-content"));
-    const unchanged = contents.map((content, index) => !!content && content.childNodes.length === desired[index].length &&
+    const unchanged = contents.map((content, index) => rows[index] === retained || !!content && content.childNodes.length === desired[index].length &&
       desired[index].every((node, offset) => content!.childNodes[offset] === node));
     const patchContents = (): void => {
       rows.forEach((row, index) => {
@@ -617,7 +649,7 @@ export class BilingualOverlay {
   private ensure(): HTMLElement | undefined {
     const player = document.querySelector<HTMLElement>(".html5-video-player, #movie_player");
     if (this.host?.isConnected && this.player === player) return this.host;
-    this.finishRoll(false); this.singleWindow = false; this.cueLayout = undefined; this.nativeRows = []; this.fittedGeometry = "";
+    this.finishRoll(false); this.singleWindow = false; this.cueLayout = undefined; this.nativeRows = []; this.retainedLead = undefined; this.fittedGeometry = "";
     this.shownHintKeys.clear(); this.presented.clear();
     if (this.player?.classList.contains("lexiflow-inline-active")) this.player.classList.remove("lexiflow-inline-active");
     this.host?.remove();

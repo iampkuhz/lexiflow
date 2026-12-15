@@ -18,16 +18,15 @@ export class HintVocabulary {
         this.reset();
         this.version = version;
       }
-      let row = this.rows.get(entryId);
-      if (!row) {
-        row = { english, chinese, frequencyRank, hintCount: 0 };
-        this.rows.set(entryId, row);
-      }
-      if (displayed) {
-        let seen = this.counted.get(segmentKey);
-        if (!seen) { seen = new Set(); this.counted.set(segmentKey, seen); }
-        if (!seen.has(occurrence)) { seen.add(occurrence); row.hintCount++; }
-      }
+      if (!displayed) continue;
+      let seen = this.counted.get(segmentKey);
+      if (!seen) { seen = new Set(); this.counted.set(segmentKey, seen); }
+      if (seen.has(occurrence)) continue;
+      seen.add(occurrence);
+
+      const row = this.rows.get(entryId);
+      if (row) row.hintCount++;
+      else this.rows.set(entryId, { english, chinese, frequencyRank, hintCount: 1 });
     }
   }
 
