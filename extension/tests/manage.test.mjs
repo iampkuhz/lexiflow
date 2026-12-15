@@ -29,8 +29,7 @@ async function openManage(t,{preferencesAvailable=true,clock=false,lexiconTotal,
     return s.videoAvailable&&tab===42&&message.pageKey==="receipt"
      ? {ok:true,pageKey:"receipt",videoId:s.videoId,title:s.videoTitle,rows:s.videoRows??[
         {english:"protect",chinese:"保护",frequencyRank:null,hintCount:3},
-        {english:"tarnish",chinese:"失泽",frequencyRank:2902,hintCount:1},
-        {english:"zero",chinese:"零",frequencyRank:24,hintCount:0}]}
+        {english:"tarnish",chinese:"失泽",frequencyRank:2902,hintCount:1}]}
      : {ok:false};
   }},storage:{local:{get:async key=>({[key]:storage()[key]}),set:async value=>{
     localStorage.setItem("fixture:manage",JSON.stringify({...storage(),...value}));
@@ -517,9 +516,9 @@ test('management shows the bound video and its counts, then clears stale source 
  assert.equal(await link.getAttribute("href"),"https://www.youtube.com/watch?v=LfxE2ETest1");
  assert.match(await link.textContent(),/LfxE2ETest1/u);
  const current=page.locator("#current-video-list .hint-card");
- assert.deepEqual(await current.locator(".hint-word").allTextContents(),["protect","tarnish","zero"]);
- assert.deepEqual(await current.locator(".hint-rank").allTextContents(),["","#2902","#24"]);
- assert.deepEqual(await current.locator(".hint-count").allTextContents(),["3 次","1 次","0 次"]);
+ assert.deepEqual(await current.locator(".hint-word").allTextContents(),["protect","tarnish"]);
+ assert.deepEqual(await current.locator(".hint-rank").allTextContents(),["","#2902"]);
+ assert.deepEqual(await current.locator(".hint-count").allTextContents(),["3 次","1 次"]);
  assert.equal(await current.locator("button").count(),0);
  await page.click("#refresh-current-video");
  await page.waitForFunction(()=>window.__state.calls.filter(x=>x.type==="page-vocabulary").length===2);
@@ -622,7 +621,7 @@ test("long terms wrap without clipping in either list at 320px",async t=>{
  }
 });
 
-test('real content retains rendered hints while disabled and invalidates the old management session on navigation',async t=>{
+test('real content retains only displayed hints after suppression and disabling, then clears on navigation',async t=>{
  const instance=await (browser??=chromium.launch({headless:true,...(chromePath?{executablePath:chromePath}:{})}));
  const video=await instance.newPage();
  video.setDefaultTimeout(8_000);
@@ -639,6 +638,9 @@ test('real content retains rendered hints while disabled and invalidates the old
   const handlers=[];
   const id="fixture-extension",manage=`chrome-extension://${id}/manage.html`;
   const state={requests:0,presented:0};window.__video=state;
+  const reliable={entryId:"100",lemma:"reliable",gloss:"可靠的",frequencyRank:2902};
+  const result={entryId:"103",lemma:"result",gloss:"结果",frequencyRank:3000};
+  const hidden=[result];
   window.__videoData={video_id:"LfxE2ETest1",title:"  合成视频甲  "};
   document.querySelector("#movie_player").getVideoData=()=>window.__videoData;
   window.__cue=text=>{
@@ -654,26 +656,37 @@ test('real content retains rendered hints while disabled and invalidates the old
   (window.chrome??={}).runtime={
    id,getURL:name=>`chrome-extension://${id}/${name}`,onMessage:{addListener:fn=>handlers.push(fn)},
    async sendMessage(message){
-    if(message.type==="local-preferences")return {ok:true,commonWordCutoff:1500,hidden:[]};
+    if(message.type==="local-preferences"){
+     if(message.action==="hide"&&message.entryId===reliable.entryId)hidden.push(reliable);
+     return {ok:true,commonWordCutoff:1500,hidden:structuredClone(hidden)};
+    }
     if(message.type==="local-presented"){state.presented+=message.entryIds.length;return {ok:true};}
     if(message.type!=="caption-hints")return {ok:true};
     state.requests++;
     const segments=message.payload.currentSnapshot.captions.flatMap(group=>group.segments).filter(segment=>segment.append);
-    const target=segments.find(segment=>segment.text.includes("reliable"));
-    const startOffset=target?.text.indexOf("reliable")??-1;
-    return {ok:true,body:{lexiconVersion:1,processedKeys:segments.map(segment=>segment.key),
-     hints:target?[{startKey:target.key,endKey:target.key,startOffset,endOffset:startOffset+8,
-      chineseGloss:"可靠的",lexiconEntryId:"100",frequencyRank:2902}]:[]}};
+    const hints=segments.flatMap(segment=>[reliable,result].flatMap(term=>{
+     const startOffset=segment.text.indexOf(term.lemma);
+     return startOffset<0?[]:[{startKey:segment.key,endKey:segment.key,startOffset,endOffset:startOffset+term.lemma.length,
+      chineseGloss:term.gloss,lexiconEntryId:term.entryId,frequencyRank:term.frequencyRank}];
+    }));
+    return {ok:true,body:{lexiconVersion:1,processedKeys:segments.map(segment=>segment.key),hints}};
    }
   };
  });
  await video.addScriptTag({path:resolve(dist,"youtube-bridge.js")});
  await video.addScriptTag({path:resolve(dist,"content.js")});
- await video.locator("#lexiflow-caption-overlay .gloss").waitFor({state:"visible"});
+ const gloss=video.locator("#lexiflow-caption-overlay .gloss");
+ await gloss.waitFor({state:"visible"});
+ assert.deepEqual(await gloss.allTextContents(),["(可靠的)"]);
  const send=message=>video.evaluate(message=>window.__message(message),message);
  const {pageKey}=await send({type:"page-enhancement",action:"read"});
+ const rows=async()=> (await send({type:"page-vocabulary",pageKey})).rows.map(row=>[row.english,row.hintCount]);
+ assert.deepEqual(await rows(),[["reliable",1]]);
+ await video.getByRole("button",{name:/reliable.*不再提示/}).click();
+ await gloss.waitFor({state:"detached"});
+ assert.deepEqual(await rows(),[["reliable",1]]);
  const before=await video.evaluate(()=>({...window.__video}));
- assert.ok(before.presented>0);
+ assert.equal(before.presented,1);
  const off=await send({type:"page-enhancement",action:"set",pageKey,enabled:false});
  assert.equal(off.enabled,false);
  assert.equal(off.pageKey,pageKey);

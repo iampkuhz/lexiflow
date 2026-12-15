@@ -11197,6 +11197,41 @@ workstreams:
         required_check_ids:
         - eng.extension.quality
         depends_on: []
+      - id: LF-TSK-EXT-1005
+        title: 当前视频只列出实际显示过释义的词
+        priority: P1
+        task_version: 1
+        change_version: 1.0.0
+        task_source: openspec/specs/product-architecture/spec.md
+        requirement_ids:
+        - LF-REQ-008
+        estimated_minutes: 30
+        kind: implementation
+        lifecycle_state: READY
+        allowed_files:
+        - extension/src/hint-vocabulary.ts
+        - extension/tests/hint-vocabulary.test.mjs
+        - extension/tests/manage.test.mjs
+        forbidden_files:
+        - AGENTS.md
+        - harness/**
+        - planning/**
+        - secrets/**
+        - .local/**
+        - data/**
+        - .env
+        expected_output: 当前视频只统计实际显示过的词，不改过滤、停提示或近七天统计，不新增观看历史。
+        deliverable: 当前视频词汇快照修复和绑定管理页回归。
+        acceptance_criteria:
+        - 在合成视频预先停提示的词从未显示释义，快照与管理页均不含该词。提示一次再停提示的词仍显示一次。
+        - 重复渲染不重复计数。关闭增强保留原次数，切换视频清空旧会话。标题、绑定、次数排序和近七天汇总保持独立。
+        acceptance_evidence:
+        - extension/tests/hint-vocabulary.test.mjs
+        - extension/tests/manage.test.mjs
+        validation_command: npm --prefix extension run quality:check
+        required_check_ids:
+        - eng.extension.quality
+        depends_on: []
   - id: LF-EP-EXT-200
     name: 第二阶段提示处理主线
     capabilities:
