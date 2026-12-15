@@ -11827,6 +11827,60 @@ workstreams:
       name: phase2-pipeline
       phase: P2
       seed_tasks:
+      - id: LF-TSK-OPS-2588
+        title: 验收并晋升 v3.1.0 正式发行候选
+        priority: P0
+        task_version: 1
+        change_version: 1.0.0
+        task_source: openspec/specs/deployment-images/spec.md
+        requirement_ids: [LF-REQ-002, LF-REQ-003, LF-REQ-008]
+        estimated_minutes: 90
+        kind: implementation
+        lifecycle_state: READY
+        allowed_files: [tmp/quality/**, tmp/phase-tools/v3.1.0-release/**]
+        forbidden_files: [secrets/**, .local/**, data/**, .env, ops/**, extension/**, backend/**, planning/**]
+        expected_output: 在干净主干检出验收同一批 ARM64 镜像、扩展、对应源码包和发行清单。保留既有资料与审批条件。
+        deliverable: 私有候选及摘要、独立验收与审查回执、受保护的公开发行和匿名安装证据。
+        acceptance_criteria:
+        - 先核实 LF-TSK-OPS-2587 的整版验收与实际合入内容、精确主干提交和推送 CI、版本、标签空闲、发行授权、隔离端点及 runner 就绪，再从 main 准备私有候选。
+        - 用候选 JAR 验证资料，核对清单、实包与扩展的资料身份、规则、SQL 版本和摘要。逐项核对六份声明、ECDICT 通知、对应源码和分发依据，缺证不放行。
+        - 在隔离空卷离线初始化并加载同版扩展，验证短释、词形、短语、显式隐藏和 BNC 三档的阈值、阈值加一及无排名规则。
+        - 以原发行交接绑定 repository-baseline、独立审查和最终核对。仅在 consume-candidate 通过后按授权建新标签，经本次受保护人工审批晋升原制品。
+        - 核对公开镜像 digest 与 config ID、扩展 ZIP、对应源码包及 release.json，按正式标签匿名拉取并在隔离环境验证干净安装。
+        acceptance_evidence:
+        - tmp/quality/release-workflow/3.1.0/handoff.json
+        - 同批制品摘要、正式验收链、审批记录、公开安装与清理结果。
+        validation_command: node ops/release/workflow/run-release-workflow.mjs formal validate <uuid>
+        required_check_ids: [eng.release.version, eng.release.lifecycle-runtime, eng.release.candidate-runtime]
+        depends_on: []
+      - id: LF-TSK-OPS-2587
+        title: 集成 v3.1.0 字幕与当前视频词汇修复并交付版本 PR
+        priority: P1
+        task_version: 1
+        change_version: 1.0.0
+        task_source: planning/workstreams.yaml
+        requirement_ids: [LF-REQ-002, LF-REQ-003, LF-REQ-005, LF-REQ-007, LF-REQ-008]
+        estimated_minutes: 60
+        kind: implementation
+        lifecycle_state: READY
+        allowed_files: [ops/release/version.txt, ops/release/notes/3.1.0.md, planning/workstreams.yaml]
+        forbidden_files: [secrets/**, .local/**, data/**, .env, extension/**, backend/**, ops/dataset/**, .github/**]
+        expected_output: 接续 LF-TSK-EXT-1004 和 LF-TSK-EXT-1005 已独立验收的版本分支，保留词库、词形、词频及过滤规则。
+        deliverable: 唯一的主干 PR、3.1.0 版本号与发行说明、整版工程送验记录和可复验的合成场景结果。
+        acceptance_criteria:
+        - 核对两项前置的提交、独立验收与写域释放。按模板说明本版变化、两步使用、数据与限制，版本和正文与提交一致。
+        - 模拟服务探测和短暂重试，英文不移位、无提示闪现，持续异常可从弹窗查看。固定宽度、设置和字幕轨，错帧上滚与重复词保留原行、词注及断行。
+        - 从未显示释义的词不入表，显示一次后再停提示仍为一次。切换视频清空当前列表，近七天统计独立。
+        - 记录实际主干基线、完整候选提交与试合并树。对同一候选独立验证和审查，核对 CI 与合入结果。正式制品另行验收。
+        acceptance_evidence:
+        - ops/release/notes/3.1.0.md
+        - extension/tests/caption-continuity.test.mjs
+        - extension/tests/popup.test.mjs
+        - extension/tests/hint-vocabulary.test.mjs
+        - extension/tests/manage.test.mjs
+        validation_command: python3 -m scripts.verification.commands.run_development_checks
+        required_check_ids: [eng.release.version, eng.release.build, eng.extension.quality, eng.repository.planning, eng.repository.docs]
+        depends_on: []
       - id: LF-TSK-OPS-2586
         title: 打标签前独立验收并晋升 v3.0.2 正式候选
         priority: P0
