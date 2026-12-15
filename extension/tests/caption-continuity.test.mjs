@@ -20,15 +20,18 @@ async function fixture(t) {
   }));
   await page.goto("https://captions.invalid/watch?v=LfxE2ETest1");
   await page.evaluate(() => {
+    window.captionRow = text => {
+      const row = document.createElement("div"); row.className = "caption-visual-line";
+      const segment = document.createElement("span"); segment.className = "ytp-caption-segment"; segment.textContent = text;
+      row.append(segment);
+      return row;
+    };
+    window.tick = () => document.querySelector("video").dispatchEvent(new Event("timeupdate", { bubbles: true }));
     window.renderNative = texts => {
       const group = document.createElement("div"); group.className = "caption-window";
-      for (const text of texts) {
-        const row = document.createElement("div"); row.className = "caption-visual-line";
-        const segment = document.createElement("span"); segment.className = "ytp-caption-segment"; segment.textContent = text;
-        row.append(segment); group.append(row);
-      }
+      group.append(...texts.map(window.captionRow));
       document.querySelector("#ytp-caption-window-container").replaceChildren(group);
-      document.querySelector("video").dispatchEvent(new Event("timeupdate", { bubbles: true }));
+      window.tick();
     };
     window.releaseHintReply = null;
     window.holdHintReply = false;
@@ -163,4 +166,70 @@ test("an annotated merged row rolls up intact, leaving new text in the current r
   await page.evaluate(() => document.querySelector("video").dispatchEvent(new Event("seeking", { bubbles: true })));
   await state("idle");
   assert.deepEqual(await readRows(), []);
+});
+
+const merged = "silver(银色) lantern(灯笼)";
+
+async function mergedFixture(t) {
+  const { page, host, state, cue } = await fixture(t);
+  const rows = host.locator(".line > .caption-row");
+  const readRows = () => rows.evaluateAll(items => items.map(row => row.innerText.trim()));
+  await cue("First line");
+  await state("no-pending");
+  await cue("silver", "lantern");
+  await state("ready");
+  assert.deepEqual(await readRows(), ["First line", merged]);
+  const roll = async text => {
+    await page.evaluate(text => {
+      const group = document.querySelector(".caption-window");
+      group.firstElementChild.remove();
+      group.append(window.captionRow(text));
+      window.tick();
+    }, text);
+    await state("ready");
+  };
+  return { page, readRows, state, roll };
+}
+
+test("the merged row survives a frame between removing the first native line and adding the next", async t => {
+  const { page, readRows, state } = await mergedFixture(t);
+  const frames = await page.evaluate(async () => {
+    const group = document.querySelector(".caption-window");
+    const root = document.querySelector("#lexiflow-caption-overlay").shadowRoot;
+    const frame = () => new Promise(resolve => requestAnimationFrame(() =>
+      resolve([...root.querySelectorAll(".line > .caption-row")].map(row => row.innerText.trim()))));
+    group.firstElementChild.remove();
+    window.tick();
+    const frames = [await frame()];
+    group.append(window.captionRow("violet"));
+    window.tick();
+    for (let i = 0; i < 6; i++) frames.push(await frame());
+    return frames;
+  });
+  assert.deepEqual(frames[0], ["First line", merged]);
+  for (const frame of frames.slice(1)) {
+    assert.deepEqual(frame.slice(0, -1), ["First line", merged]);
+    assert.match(frame.at(-1), /^violet(?:\(紫色\))?$/u);
+  }
+  await state("ready");
+  assert.deepEqual(await readRows(), ["First line", merged, "violet(紫色)"]);
+});
+
+test("extending a repeated word updates only its second occurrence, without retiring a duplicate", async t => {
+  const { page, readRows, state, roll } = await mergedFixture(t);
+  await roll("lantern");
+  assert.deepEqual(await readRows(), ["First line", merged, "lantern(灯笼)"]);
+  await page.evaluate(() => {
+    document.querySelector(".caption-visual-line:last-child .ytp-caption-segment").firstChild.appendData(" lights");
+    window.tick();
+  });
+  await state("ready");
+  assert.deepEqual(await readRows(), ["First line", merged, "lantern(灯笼) lights"]);
+});
+
+test("a real roll promotes the second occurrence even when both native lines read the same", async t => {
+  const { readRows, roll } = await mergedFixture(t);
+  await roll("lantern");
+  await roll("violet");
+  assert.deepEqual(await readRows(), [merged, "lantern(灯笼)", "violet(紫色)"]);
 });

@@ -26,7 +26,7 @@ export function visibleSegments(player: HTMLElement): HTMLElement[] {
     });
 }
 export type PreferenceView = { ready: boolean; hiddenIds: Set<string>; message: string };
-type RetainedLead = { row: HTMLElement; sourceTail: string };
+type RowSource = { text: string; tailKey: string; compactTail?: string };
 export type PresentedLine = { subtitleKey: string; segmentKeys: string[]; positionMs: number | null; text: string };
 export type RenderedLine = PresentedLine & { start: number; end: number; caption: string; hints: Array<{ startOffset: number; endOffset: number; chineseGloss: string }> };
 export type OverlayPresentation = { shown: number; lines: RenderedLine[]; hintEntryIds: string[] };
@@ -43,10 +43,10 @@ export class BilingualOverlay {
   private lineLimitChanged = false;
   private cueLayout?: { text: string; cut: number; width: number; font: string; shared: boolean; compact: boolean };
   private nativeRows: string[] = [];
-  private retainedLead?: RetainedLead;
+  private retainedLead?: HTMLElement;
   private fittedGeometry = "";
   private textWidth?: CanvasRenderingContext2D;
-  private readonly rowSourceText = new WeakMap<HTMLElement, string>();
+  private readonly rowSources = new WeakMap<HTMLElement, RowSource>();
   private gapTimer?: ReturnType<typeof setTimeout>;
   private motionUntil = 0;
   private motionScale = 1;
@@ -109,7 +109,7 @@ export class BilingualOverlay {
   }
 
   /** Compact the visual layout without changing native offsets, lookup or timestamps. */
-  private layoutRows(source: CaptionSource, hints: readonly Hint[]): number[] {
+  private layoutRows(source: CaptionSource, hints: readonly Hint[], anchor: (offset: number) => string): number[] {
     const { caption } = source;
     const boundaries = [0, ...source.lineBreaks.filter(value => value > 0 && value < caption.length), caption.length];
     const native = boundaries.slice(0, -1).map((start, i) => caption.slice(start, boundaries[i + 1]).trim());
@@ -123,23 +123,20 @@ export class BilingualOverlay {
     if (!line || !this.singleWindow || source.windowBreaks?.length || this.lineLimitChanged || this.fittedGeometry !== geometry) {
       this.retainedLead = undefined;
     } else {
-      const last = line.querySelector<HTMLElement>(":scope > .caption-row:last-child:not([data-history])");
-      const tail = this.nativeRows.at(-1);
-      const incoming = last && tail && prior?.text !== caption ? { row: last, sourceTail: tail } : undefined;
-      const leadCut = (lead: RetainedLead): number | undefined => {
-        const text = this.rowSourceText.get(lead.row);
-        for (const end of boundaries.slice(1, -1).reverse()) {
+      const incoming = prior?.text !== caption
+        ? line.querySelector<HTMLElement>(":scope > .caption-row:last-child:not([data-history])") : undefined;
+      for (const row of [this.retainedLead, incoming]) {
+        if (!row || row.parentElement !== line) continue;
+        const painted = this.rowSources.get(row);
+        if (!painted) continue;
+        // 原生首行可先消失一帧。此时仅剩合并行的后半段，也要保留整行。
+        for (const end of boundaries.slice(1).reverse()) {
           const prefix = caption.slice(0, end).trimEnd();
-          if (prefix === text || prefix === lead.sourceTail) return end;
-        }
-        return undefined;
-      };
-      // 原生窗口可能先加入尾行，再移除已合并行的前半段。两次变化都沿用同一已绘制行。
-      for (const lead of [incoming, this.retainedLead]) {
-        if (!lead || lead.row.parentElement !== line) continue;
-        const end = leadCut(lead);
-        if (end !== undefined) {
-          this.retainedLead = lead;
+          const fullRow = end < caption.length && prefix === painted.text;
+          if (!fullRow && prefix !== painted.compactTail) continue;
+          // 相邻行可能同文。用末词的片段身份区分两次出现，避免把当前行误升为旧行。
+          if (anchor(prefix.length - 1) !== painted.tailKey) continue;
+          this.retainedLead = row;
           this.nativeRows = native;
           this.cueLayout = { text: caption, cut, width: 0, font: "", shared, compact: false };
           return [0, ...boundaries.filter(boundary => boundary >= end)];
@@ -232,8 +229,8 @@ export class BilingualOverlay {
     const eligibleHints = preferences.ready ? possibleHints.filter(hint => !preferences.hiddenIds.has(hint.lexiconEntryId) &&
       (!touchesFrozen(hint) || this.shownHintKeys.has(hintKey(hint)))) : [];
     const layoutOnly = this.cueLayout?.text === source.caption;
-    const boundaries = this.layoutRows(source, eligibleHints);
-    const retained = this.retainedLead?.row;
+    const boundaries = this.layoutRows(source, eligibleHints, anchor);
+    const retained = this.retainedLead;
     const newStart = retained ? boundaries[1] : 0;
     const hints = eligibleHints.filter(hint => hint.startOffset >= newStart);
     const existing = new Map(Array.from(this.line.querySelectorAll<HTMLElement>(".caption-row:not([data-history]) [data-node-key]"))
@@ -450,14 +447,16 @@ export class BilingualOverlay {
       const key = anchor(boundaries[index]), text = rowTexts[index];
       const anchored = oldByKey.get(key);
       const exact = anchored && !used.has(anchored) &&
-        (!key.startsWith("text-") || this.rowSourceText.get(anchored) === text) ? anchored : undefined;
+        (!key.startsWith("text-") || this.rowSources.get(anchored)?.text === text) ? anchored : undefined;
       // The immediate English render can precede its snapshot identity. Rekey in
       // place on confirmation, but never reuse different text at a provisional offset.
-      const provisional = oldActive.find(row => !used.has(row) && this.rowSourceText.get(row) === text &&
+      const provisional = oldActive.find(row => !used.has(row) && this.rowSources.get(row)?.text === text &&
         (key.startsWith("text-") || row.dataset.rowKey?.startsWith("text-")));
       const row = exact ?? provisional ?? document.createElement("span");
       row.className = "caption-row"; row.dataset.rowKey = key;
-      this.rowSourceText.set(row, text); used.add(row);
+      this.rowSources.set(row, { text, tailKey: anchor(boundaries[index] + text.length - 1),
+        compactTail: this.cueLayout?.compact ? this.nativeRows.at(-1) : undefined });
+      used.add(row);
       return row;
     });
     const sameRows = rows.length === oldRows.length && rows.every((row, index) => row === oldRows[index]);
