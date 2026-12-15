@@ -270,6 +270,9 @@ checks:
   - scripts/agents
   - tests/agents
   - scripts/acceptance/evidence/acceptance_actor_identity.py
+  - scripts/acceptance/evidence/__init__.py
+  - scripts/acceptance/evidence/acceptance_record_store.py
+  - scripts/acceptance/evidence/multica_source.py
   - config/engineering/risk.yaml
   - tests/__init__.py
   - scripts/checks/tool_tests/run_python_tool_tests.py
@@ -278,6 +281,9 @@ checks:
   triggers:
   - path: scripts/agents
   - path: scripts/acceptance/evidence/acceptance_actor_identity.py
+  - path: scripts/acceptance/evidence/__init__.py
+  - path: scripts/acceptance/evidence/acceptance_record_store.py
+  - path: scripts/acceptance/evidence/multica_source.py
   - path: tests/agents
   - path: .codex
   - path: .qoder

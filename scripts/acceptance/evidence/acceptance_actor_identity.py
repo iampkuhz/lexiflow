@@ -1,9 +1,12 @@
 """Delivery Gate 签发者的运行身份绑定。记录创建和读取时均核验身份来源，不能用调用者自报替代。"""
 
 from __future__ import annotations
+
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+
+from scripts.acceptance.evidence import multica_source
 
 
 class AuthorityError(ValueError):
@@ -15,9 +18,19 @@ class AuthorityError(ValueError):
 
 
 def discover_authority(
-    execution_target: Path, error_type: type[ValueError] = AuthorityError
+    execution_target: Path,
+    error_type: type[ValueError] = AuthorityError,
+    *,
+    role: str = "",
 ) -> dict[str, Any]:
     """从当前受支持的原生身份适配器取得签发身份及来源证明。"""
+    if multica_source.native():
+        try:
+            return multica_source.discover(execution_target, role)
+        except (ValueError, KeyError, TypeError, AttributeError) as exc:
+            error = error_type("multica-source-invalid", str(exc))
+            error.status = "BLOCKED"
+            raise error from None
     from scripts.agents.identity.execution_identity import (
         ExecutionIdentityError,
         discover,
@@ -55,6 +68,14 @@ def verify_authority(
 ) -> str | None:
     """重读历史签发身份的本机来源证明；不以任意 TTL 代替当前性验证。"""
     identity = record.get(identity_key)
+    if multica_source.native() or (
+        isinstance(identity, dict) and identity.get("client") == "multica"
+    ):
+        try:
+            multica_source.verify(execution_target, record, identity_key)
+        except (ValueError, KeyError, TypeError, AttributeError):
+            return f"{identity_key}-multica-source-invalid"
+        return None
     proof = record.get("runtime_proof")
     authority = record.get("authority")
     if (

@@ -97,6 +97,17 @@ Codex 原生子代理同时最多 MUST 遵守 `harness/agent-policy.md` 的并�
 - **And** 未知覆盖、依赖、环或相关漂移 SHALL 阻断；独立 Formal 高风险计划仍使用 `development-baseline` 并要求 review
 - **And** 正式发行与显式完整 Repository Verify SHALL 保持完整 `repository-baseline`
 
+### Requirement: Multica 原生工程验收
+
+原生工程候选 MUST 绑定实际工作区、项目、仓库、工单、工作流和完整 Git 提交。每个阶段从官方任务环境与平台记录核实实际 Run、阶段处理人和证据。接收方 MUST 在自己的干净 Git 根校验已完成来源 Run、原始回执、冻结计划和附件摘要。交接材料不授予审批权限。显式本机执行、工作包与正式发行沿原身份和检出边界。
+
+#### Scenario: 独立检出验收同一提交
+
+- **Given** 实现席完成送验，原始交接评论包含该记录的完整摘要
+- **When** 不同身份的验证席在另一干净检出导入材料
+- **Then** 验证席 SHALL 重新核对来源、候选和输入，执行原计划，按实际风险要求独立审查
+- **And** 修订回执、错工单、错提交、来源未完成、缺附件、自验或检查失败 MUST NOT 产生正式通过
+
 ### Requirement: 风险计划驱动的 Delivery Gate
 
 Delivery Gate 的公开交付入口 MUST 是 `python3 -m scripts.acceptance submit|validate|review|check|status`，另提供只读 `consume-existing` 与 `consume-candidate`。调用者 MUST NOT 自报执行者身份或审批权限；MUST NOT 从 stdout、callback、exit code、Task 名称或 latest 文件推断 PASS、授权或真实身份。

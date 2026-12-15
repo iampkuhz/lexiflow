@@ -1,8 +1,10 @@
 """从已验证的单个 Codex run 引用读取执行事实，不从日志猜测结果。"""
 
 from __future__ import annotations
+
 from pathlib import Path
 from typing import Any
+
 from scripts.acceptance.evidence.acceptance_record_store import (
     RecordError,
     require_uuid,
@@ -77,7 +79,12 @@ def producer_identity(submission: dict[str, Any]) -> dict[str, Any]:
     producer = submission.get("producer")
     if not isinstance(producer, dict):
         raise ProducerError("producer-source-invalid", "producer missing")
-    if producer.get("kind") == "current-codex-task":
+    if producer.get("kind") in ("current-codex-task", "current-multica-task"):
+        is_native = (submission.get("submitter_identity") or {}).get(
+            "client"
+        ) == "multica"
+        if is_native != (producer["kind"] == "current-multica-task"):
+            raise ProducerError("producer-source-invalid", "实现与送验来源不同")
         if set(producer) != {"kind"}:
             raise ProducerError(
                 "producer-source-invalid", "Main producer fields are not exact"

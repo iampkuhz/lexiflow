@@ -17,6 +17,25 @@ def _output(result: dict) -> int:
     return {"PASS": 0, "BLOCKED": 2, "FAIL": 1}.get(status, 1)
 
 
+def _cmd_handoff(args: argparse.Namespace) -> int:
+    from scripts.acceptance.evidence.multica_transfer import transfer
+
+    try:
+        result = transfer(
+            Path(args.repo_root),
+            args.submission_id,
+            Path(args.export_to or args.import_from),
+            export=args.export_to is not None,
+        )
+    except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
+        result = {
+            "result": "BLOCKED",
+            "reason": "multica-evidence-invalid",
+            "detail": str(exc),
+        }
+    return _output(result)
+
+
 def _cmd_submit(args: argparse.Namespace) -> int:
     from scripts.acceptance.task_operations.submit_task_for_acceptance import (
         SubmissionError,
@@ -137,7 +156,18 @@ def _cmd_consume_candidate(args: argparse.Namespace) -> int:
 def main(argv: list[str] | None = None, *, root: Path | None = None) -> int:
     """分派正式送验、独立验证、独立审查及条件核对；各阶段保持身份隔离。"""
     parser = argparse.ArgumentParser(prog="scripts.acceptance")
+    parser.add_argument(
+        "--multica-issue", help="原生任务内核对工单，必须与平台当前 Run 一致"
+    )
     subparsers = parser.add_subparsers(dest="scenario", required=True)
+
+    handoff = subparsers.add_parser(
+        "handoff", help="导入或导出已绑定的 Multica 工程验收材料"
+    )
+    handoff.add_argument("--submission-id", required=True)
+    direction = handoff.add_mutually_exclusive_group(required=True)
+    direction.add_argument("--export-to")
+    direction.add_argument("--import-from")
 
     submit_parser = subparsers.add_parser("submit", help="Create formal submission")
     submit_parser.add_argument("--task-id", required=True)
@@ -189,6 +219,7 @@ def main(argv: list[str] | None = None, *, root: Path | None = None) -> int:
     args = parser.parse_args(argv)
     args.repo_root = str((root or Path(__file__).resolve().parents[2]).resolve())
     handlers = {
+        "handoff": _cmd_handoff,
         "submit": _cmd_submit,
         "validate": _cmd_validate,
         "review": _cmd_review,
@@ -197,7 +228,10 @@ def main(argv: list[str] | None = None, *, root: Path | None = None) -> int:
         "consume-existing": _cmd_consume_existing,
         "consume-candidate": _cmd_consume_candidate,
     }
-    return handlers[args.scenario](args)
+    from scripts.acceptance.evidence.multica_source import issue_scope
+
+    with issue_scope(args.multica_issue):
+        return handlers[args.scenario](args)
 
 
 if __name__ == "__main__":

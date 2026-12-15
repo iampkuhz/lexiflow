@@ -41,7 +41,7 @@ class ValidationError(ValueError):
 
 
 def _discover_runtime(repo: Path) -> dict[str, Any]:
-    return discover_authority(repo, ValidationError)
+    return discover_authority(repo, ValidationError, role="validator_identity")
 
 
 def _identity_values(identity: dict[str, Any]) -> set[str]:
@@ -83,7 +83,12 @@ def _verify_producer(repo: Path, submission: dict[str, Any]) -> None:
     producer = submission.get("producer")
     if not isinstance(producer, dict):
         raise ValidationError("producer-source-invalid", "producer missing")
-    if producer.get("kind") == "current-codex-task":
+    if producer.get("kind") in ("current-codex-task", "current-multica-task"):
+        is_native = (submission.get("submitter_identity") or {}).get(
+            "client"
+        ) == "multica"
+        if is_native != (producer["kind"] == "current-multica-task"):
+            raise ValidationError("producer-source-invalid", "实现与送验来源不同")
         if set(producer) != {"kind"}:
             raise ValidationError(
                 "producer-source-invalid", "Main producer fields are not exact"
@@ -341,12 +346,32 @@ def validate_batch(
             return False
         return True
 
-    reports = verify_profiles(
-        repo,
-        frozen_profiles=freezes,
-        before_profile=freshness,
-        after_profile=after_profile,
+    from contextlib import nullcontext
+
+    from scripts.environment.services.isolated_redis import (
+        TestServicesError,
+        isolated_test_services,
     )
+
+    lease = nullcontext()
+    if runtime["identity"].get("client") == "multica":
+        required = {
+            item
+            for profile in freezes
+            for check in profile["checks"]
+            for item in check.get("required_environment", [])
+        }
+        lease = isolated_test_services(repo, required, lambda _message: None)
+    try:
+        with lease:
+            reports = verify_profiles(
+                repo,
+                frozen_profiles=freezes,
+                before_profile=freshness,
+                after_profile=after_profile,
+            )
+    except TestServicesError as exc:
+        raise ValidationError("validation-environment", str(exc)) from None
     outputs = []
     for index, (sid, submission, freeze, report) in enumerate(
         zip(submission_ids, submissions, freezes, reports, strict=True)
