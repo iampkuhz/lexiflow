@@ -6,14 +6,18 @@
 
 **Multica 原生 Workflow。** 从当前已认证的任务上下文和平台回执核对工作区、LexiFlow 项目、工单和实际 Run。确认 Workflow 在建卡时启动分析或经原生换列启动本 Run，执行者与当前阶段处理人一致，本轮授权覆盖任务范围。核对项目绑定的实际 Git 根、仓库和目标分支，再核对约定的起点或待验证的候选版本。托管片段、卡片状态、全局同名 Skill 均不能证明来源、身份或授权。来源核验见<a href="agent-policy.md#真实身份与回调">真实身份与回调</a>。
 
-从本 Run 的实际挂载依次完整读取 `feitato-worker-contract/SKILL.md`、同包 `worker.md`、下表对应 v3 角色的 `SKILL.md` 和该角色命中的 Playbook。进入任务动作前，按 Playbook 和下方「按任务加载」读取适用项目规约与专项 Skill。
+从本 Run 的实际挂载依次完整读取 `feitato-worker-contract/SKILL.md`、同包 `worker.md`、当前生效的阶段处理人所对应角色的 `SKILL.md` 和该角色命中的 Playbook。进入任务动作前，按 Playbook 和下方「按任务加载」读取适用项目规约与专项 Skill。
 
-| Workflow 阶段 | v3 角色 Skill |
+| Workflow 阶段 | 本席应挂载的角色 Skill |
 | --- | --- |
 | `todo` | `feitato-mode-analyst` |
 | `in_progress` | `feitato-mode-implementer` |
 | `in_review` | `feitato-mode-verifier` |
 | `started_2` | `feitato-mode-coordinator` |
+
+**派工前核对。** 协调席创建或恢复任务前，分析席转交实现前，分别对照当前 Workflow 和目标仓库核实依赖、实际处理人、所需挂载、允许改动的范围、可取回的候选与独立验收方式。新任务写明如何产出候选，已有候选写明如何复验。角色和包版本只记在当次回执。原生接手不要求检出内安装总 Mode，不能用固定版本号替代身份和实际挂载检查。
+
+**纠正过期约定。** 分派时发现旧版前提或要求互相等待，先核对原卡、有效决定和相关卡的阶段。协调席在授权内修正派工内容，分析席按正文修订号静默更新已确认的事实并回读，保留原目标、手工决定和验收边界。仅在进入受影响阶段前检查对应依赖，禁止两卡互相要求先合入。遇到权限不明或材料缺失，写明缺项、责任方和恢复条件，避免重复派发。仓规问题在本项目修正，只有核实共享声明与实装存在相关差异时才提请运维评估部署。
 
 **其他入口。** 非 Workflow 的 Multica 显式线程触发须先核对真实触发、任务归属和授权，再走项目安装的 Feitato Mode。其他会话仅在本轮显式启用 `$feitato-mode` 时走项目安装入口。两种情形都从目标 checkout 完整读取 `.agents/skills/feitato-mode/SKILL.md`，再完整读所选 Playbook 或 Skill。未显式启用的其他会话直接按下表加载。显式线程的来源、目标和范围见<a href="task-writing.md#14-在-multica-触发执行">派工与接手</a>。
 
