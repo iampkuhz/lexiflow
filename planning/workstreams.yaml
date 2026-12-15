@@ -11161,6 +11161,42 @@ workstreams:
         - eng.repository.docs
         - eng.repository.planning
         depends_on: []
+      - id: LF-TSK-EXT-1004
+        title: 消除字幕区服务提示闪现并保留上滚行
+        priority: P1
+        task_version: 1
+        change_version: 1.0.0
+        task_source: openspec/specs/product-architecture/spec.md
+        requirement_ids:
+        - LF-REQ-002
+        - LF-REQ-003
+        estimated_minutes: 45
+        kind: implementation
+        lifecycle_state: READY
+        allowed_files:
+        - extension/src/content.ts
+        - extension/src/overlay.ts
+        - extension/tests/caption-continuity.test.mjs
+        forbidden_files:
+        - AGENTS.md
+        - harness/**
+        - planning/**
+        - secrets/**
+        - .local/**
+        - data/**
+        - .env
+        expected_output: 服务探测不打断观看，带词注的字幕行上滚时保持阅读连续性。不改 API、词库或协议。
+        deliverable: 扩展字幕呈现修复和合成字幕回归。
+        acceptance_criteria:
+        - 模拟常规探测、短暂失败后恢复及持续故障；字幕区不因探测或短暂失败插入提示或移位，英文始终可读，持续故障在工具栏弹窗可查。
+        - 宽度、字幕设置和轨道不变时，加入合成尾词后，已合并下行上滚保留原英文、词注和断行，新增内容只更新当前行；改宽允许重排。
+        acceptance_evidence:
+        - extension/tests/caption-continuity.test.mjs
+        - extension/tests/popup.test.mjs
+        validation_command: npm --prefix extension run quality:check
+        required_check_ids:
+        - eng.extension.quality
+        depends_on: []
   - id: LF-EP-EXT-200
     name: 第二阶段提示处理主线
     capabilities:

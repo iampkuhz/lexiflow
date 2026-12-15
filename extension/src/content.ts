@@ -82,7 +82,7 @@ function startEnhancement(): void {
   let preferenceRetryAt = 0;
   let preferenceRecovery: Promise<void> | undefined;
   let suppressed = new Set<string>();
-  let preferenceMessage = "正在读取本机偏好，英文不受影响。";
+  let preferenceActionError = "";
   let latestView: StreamView = { state: "idle" };
   let lastShownSequence = -1;
   let lastSuppressedSequence = -1;
@@ -141,7 +141,7 @@ function startEnhancement(): void {
     const view = latestView.event &&
       snapshotText(latestView.event.request.currentSnapshot) !== source?.caption
       ? { state: "idle" as const } : latestView;
-    const shown = overlay.render(view, { ready: preferenceReady, hiddenIds: suppressed, message: preferenceMessage },
+    const shown = overlay.render(view, { ready: preferenceReady, hiddenIds: suppressed, message: preferenceActionError },
       source && source.caption.length <= MAX_CAPTION_LENGTH ? source : undefined);
     displayedHints = shown;
     const rendered = overlay.takePresentation();
@@ -213,8 +213,10 @@ function startEnhancement(): void {
     const result = await send<PreferenceResult>({ type: "local-preferences", action, ...data }, { ok: false, reason: "storage" });
     if (detached || revision !== connectionRevision) return;
     const state = result?.ok ? parsePreferences(result) : undefined;
-    if (state) { suppressed = new Set(state.hidden.map(item => item.entryId)); preferenceReady = true; preferenceMessage = ""; }
-    else { preferenceReady = false; suppressed.clear(); preferenceMessage = "本机偏好读取或保存失败；未宣称已保存。"; }
+    if (state) { suppressed = new Set(state.hidden.map(item => item.entryId)); preferenceReady = true; }
+    else { preferenceReady = false; suppressed.clear(); }
+    if (state) preferenceActionError = "";
+    else if (action !== "read") preferenceActionError = "未能保存本机偏好，请打开管理页检查服务连接。";
     renderCurrentView(); updateDiagnostics();
   }
 
@@ -337,7 +339,7 @@ function startEnhancement(): void {
       preferenceRecovery = undefined;
       vocabulary.reset();
       connectionSwitching = true; preferenceReady = false; suppressed.clear(); displayedHints = 0;
-      preferenceMessage = "正在切换本机服务，英文不受影响。";
+      preferenceActionError = "";
       capture?.invalidate(); debugSent.clear(); debugStarted.clear();
       void updatePreferences("read").finally(() => {
         if (detached || revision !== connectionRevision) return;
