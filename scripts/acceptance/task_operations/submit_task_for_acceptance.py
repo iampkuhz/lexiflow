@@ -52,7 +52,7 @@ def _err(e: Exception) -> SubmissionError:
 
 
 def _discover_runtime(repo: Path) -> dict[str, Any]:
-    return discover_authority(repo, SubmissionError)
+    return discover_authority(repo, SubmissionError, role="submitter_identity")
 
 
 def submit(
@@ -72,9 +72,18 @@ def submit(
             "submit-mode-conflict", "choose exactly one submission mode"
         )
     submitter = _discover_runtime(repo)
+    native = submitter["identity"].get("client") == "multica"
+    if native and (release_handoff or producer_run_id is not None):
+        raise SubmissionError(
+            "multica-mode-conflict", "本入口只验原生实现者的代码变更", status="BLOCKED"
+        )
     try:
         requirements = load_task_requirements(repo, task_id)
-        producer = resolve_producer(repo, requirements, producer_run_id)
+        producer = (
+            {"kind": "current-multica-task"}
+            if native
+            else resolve_producer(repo, requirements, producer_run_id)
+        )
         if release_handoff:
             report = report_descriptor = None
             from scripts.verification.planning.check_definitions import (

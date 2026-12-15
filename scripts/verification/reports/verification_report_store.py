@@ -21,6 +21,8 @@ _TRAVERSAL: ContextVar[dict[str, Any] | None] = ContextVar(
 )
 _MAX_DECODED_REPORTS = 16
 _MAX_DECODED_BYTES = 32 * 1024 * 1024
+_HISTORICAL_LOCATION_KEYS = frozenset({"PATH", "TEMP", "TMP", "TMPDIR"})
+_TOOL_LOCATION = object()
 
 
 def _traversal_scoped(function):
@@ -220,6 +222,36 @@ def _snapshot_shape(value: Any) -> bool:
     return all(isinstance(x, str) and x for x in value["missing"])
 
 
+def _same_environment_components(
+    recorded: dict[str, str], current: dict[str, str], ignored: frozenset[str]
+) -> bool:
+    return {k: v for k, v in recorded.items() if k not in ignored} == {
+        k: v for k, v in current.items() if k not in ignored
+    }
+
+
+def _toolchain_contents(value: Any) -> Any:
+    """比较已有工具收据的内容和选型，保留包内相对位置及 shebang 绑定。"""
+    if isinstance(value, list):
+        return [_toolchain_contents(item) for item in value]
+    if not isinstance(value, dict):
+        return value
+    result = {key: _toolchain_contents(item) for key, item in value.items()}
+    if {"path", "realpath", "sha256", "size_bytes", "executable"} <= value.keys():
+        for key in ("path", "realpath"):
+            if isinstance(value[key], str) and Path(value[key]).is_absolute():
+                result[key] = _TOOL_LOCATION
+    if {"origin", "package_root", "files"} <= value.keys() and all(
+        isinstance(value[key], str) and Path(value[key]).is_absolute()
+        for key in ("origin", "package_root")
+    ):
+        result["origin"] = (
+            Path(value["origin"]).relative_to(value["package_root"]).as_posix()
+        )
+        result["package_root"] = _TOOL_LOCATION
+    return result
+
+
 def _pass_check_current(
     root: Path,
     result: Any,
@@ -230,6 +262,7 @@ def _pass_check_current(
     cross_source_valid: bool = False,
     artifact_run_id: str | None = None,
     publication: bool = False,
+    multica_history: bool = False,
 ) -> bool:
     """复核已报告 PASS 的 Check 所绑定的声明和输入是否仍与当前快照一致；漂移不能沿用旧 PASS。"""
     cross_view = isinstance(result, dict) and "cross_view_source" in result
@@ -296,6 +329,13 @@ def _pass_check_current(
         return False
     try:
         from scripts.environment import resolve_check_environment
+        from scripts.environment.services.isolated_redis import (
+            ENV_KEY,
+            SERVICE,
+            active_binding,
+            verify_binding_receipts,
+            verify_binding_record,
+        )
         from scripts.environment.toolchains.toolchain_identity import resolve_toolchain
         from scripts.verification.execution.check_runner import (
             build_child_environment,
@@ -324,17 +364,24 @@ def _pass_check_current(
             or fingerprint_json(components) != result.get("environment_fingerprint")
         ):
             return False
-        if current_exact and result.get(
-            "environment_fingerprint"
-        ) == environment_fingerprint(child_environment):
-            binding = result.get("environment_binding")
-            if binding is not None:
-                from scripts.environment.services.isolated_redis import (
-                    ENV_KEY,
-                    active_binding,
-                    verify_binding_record,
+        binding = result.get("environment_binding")
+        ignored = _HISTORICAL_LOCATION_KEYS if multica_history else frozenset()
+        if multica_history and SERVICE not in expected.get("required_environment", []):
+            if (
+                binding is not None
+                or not current_exact
+                or not _same_environment_components(
+                    components, environment_components(child_environment), ignored
                 )
-
+            ):
+                return False
+        elif (
+            not multica_history
+            and current_exact
+            and result.get("environment_fingerprint")
+            == environment_fingerprint(child_environment)
+        ):
+            if binding is not None:
                 endpoint = child_environment.get(ENV_KEY, "")
                 active = active_binding(root, endpoint) if endpoint else None
                 if (
@@ -346,18 +393,9 @@ def _pass_check_current(
         else:
             if publication:
                 return False
-            # 历史读取可容忍的唯一差异：报告自身证明的已清理 owned Redis transient。
+            # Redis 绑定只可由原 Run 留下的所有权和清理回执证明。
             if "toolchain" in result and expected.get("transaction_reuse") is not True:
                 return False
-            from scripts.environment.services.isolated_redis import (
-                ENV_KEY,
-                SERVICE,
-                active_binding,
-                verify_binding_receipts,
-                verify_binding_record,
-            )
-
-            binding = result.get("environment_binding")
             if (
                 SERVICE not in expected.get("required_environment", [])
                 or not isinstance(binding, dict)
@@ -400,16 +438,20 @@ def _pass_check_current(
             current_other = build_child_environment(
                 runtime_environment=non_transient.values
             )
-            current_components = environment_components(current_other)
-            if {k: v for k, v in components.items() if k != ENV_KEY} != {
-                k: v for k, v in current_components.items() if k != ENV_KEY
-            }:
+            if not _same_environment_components(
+                components, environment_components(current_other), ignored | {ENV_KEY}
+            ):
                 return False
             child_environment = current_other
         if expected.get("transaction_reuse") is True:
-            if "toolchain" not in result or result["toolchain"] != resolve_toolchain(
+            current_toolchain = resolve_toolchain(
                 expected, child_environment, repo_root=root
-            ):
+            )
+            recorded_toolchain = result.get("toolchain")
+            if multica_history:
+                current_toolchain = _toolchain_contents(current_toolchain)
+                recorded_toolchain = _toolchain_contents(recorded_toolchain)
+            if recorded_toolchain != current_toolchain:
                 return False
         elif "toolchain" in result:
             return False
@@ -552,6 +594,8 @@ def _cross_view_source_current(
     expected: dict[str, Any],
     declarations: dict[str, Any],
     consumer_report: dict[str, Any],
+    *,
+    multica_history: bool,
 ) -> tuple[bool, str | None]:
     """消费不可变来源索引；重核完整来源报告、新鲜度及同事务严格有向顺序。"""
     from scripts.verification.execution.check_plan_runner import _runtime_checks
@@ -581,7 +625,9 @@ def _cross_view_source_current(
             or source_id == consumer_report["run_id"]
         ):
             return False, None
-        source_report, actual = read_report(root, source_id)
+        source_report, actual = _read_report(
+            root, source_id, multica_history=multica_history
+        )
         source_transaction = source_report["verification_transaction"]
         if (
             actual != descriptor
@@ -637,7 +683,7 @@ def _cross_view_source_current(
 
 
 def _validate_pass_report(
-    root: Path, report: dict[str, Any], *, publication: bool = False
+    root: Path, report: dict[str, Any], *, publication: bool, multica_history: bool
 ) -> None:
     """发布前核对 PASS 报告的范围、Check 完整性、输入指纹与证据；不为缺失检查补造成功结果。"""
     from scripts.verification.execution.check_plan_runner import (
@@ -731,7 +777,12 @@ def _validate_pass_report(
         cross_source_valid, source_run_id = False, None
         if isinstance(result, dict) and "cross_view_source" in result:
             cross_source_valid, source_run_id = _cross_view_source_current(
-                root, result, expected, declarations, report
+                root,
+                result,
+                expected,
+                declarations,
+                report,
+                multica_history=multica_history,
             )
         if not _pass_check_current(
             root,
@@ -742,6 +793,7 @@ def _validate_pass_report(
             cross_source_valid=cross_source_valid,
             artifact_run_id=source_run_id,
             publication=publication,
+            multica_history=multica_history,
         ):
             raise ValueError(
                 f"verification report check invalid: {expected['check_id']}"
@@ -792,9 +844,9 @@ def _validate_pass_report(
 
 @_traversal_scoped
 def validate_report(
-    root: Path, report: Any, *, publication: bool = False
+    root: Path, report: Any, *, publication: bool = False, multica_history: bool = False
 ) -> dict[str, Any]:
-    """验证报告结构、输入指纹与检查完整性，拒绝伪造或缺项。"""
+    """验证报告结构、输入指纹与检查完整性。仅调用者已重核 Multica 原始回执时可比较历史位置。"""
     if not isinstance(report, dict):
         raise TypeError("verification report must be an object")
     required = {
@@ -828,8 +880,17 @@ def validate_report(
         or not isinstance(report.get("scope_review"), dict)
     ):
         raise ValueError("verification report fields invalid")
+    if multica_history and (
+        publication
+        or report["scope"] not in {"development-baseline", "development-change"}
+    ):
+        raise ValueError(
+            "only authenticated engineering history can use portable verification"
+        )
     if report["result"] == "PASS":
-        _validate_pass_report(root, report, publication=publication)
+        _validate_pass_report(
+            root, report, publication=publication, multica_history=multica_history
+        )
     return report
 
 
@@ -935,6 +996,12 @@ def read_report(
     root: str | Path, report_id: str
 ) -> tuple[dict[str, Any], dict[str, str]]:
     """按精确报告 ID 安全读取并核对发布记录，不搜索最新报告。"""
+    return _read_report(root, report_id, multica_history=False)
+
+
+def _read_report(
+    root: str | Path, report_id: str, *, multica_history: bool
+) -> tuple[dict[str, Any], dict[str, str]]:
     repo = Path(root).resolve()
     run_id = _safe_uuid(report_id)
     relative = f"tmp/quality/verification-reports/{run_id}.json"
@@ -945,7 +1012,7 @@ def read_report(
         raise ValueError("verification report reuse cycle or depth exceeded")
     token = _READ_STACK.set((*stack, run_id))
     try:
-        validate_report(repo, value)
+        validate_report(repo, value, multica_history=multica_history)
     except ValueError as exc:
         raise ValueError(f"verification report invalid: {exc}") from None
     finally:

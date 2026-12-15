@@ -42,3 +42,15 @@
 每层记录位于 ignored `tmp/quality/delivery-gate/current/`，并绑定 Task/version、输入、身份与内容哈希。只删除同一冻结父中可完整派生的镜像/子 hash；外部 runtime metadata 与附件 raw hashes 仍独立核对。后续读取会重新核对来源和当前输入；历史 PASS 不覆盖漂移、损坏、歧义依赖或缺失批准。实现细节见 [submit](../../scripts/acceptance/task_operations/submit_task_for_acceptance.py)、[validate](../../scripts/acceptance/task_operations/run_independent_task_validation.py)、[review](../../scripts/acceptance/task_operations/record_independent_task_review.py)、[check](../../scripts/acceptance/task_operations/evaluate_task_acceptance.py)；执行步骤见[编码后执行门禁](../scenarios/run-repository-gates.md)。
 
 候选消费只执行一次固定 Node candidate integrity proof，最后仍重读 Gate 与附件；每次实际 publish 前再次消费并认证新鲜证据。共享的纯 candidate runtime 环境合同不代替消费者两侧真实来源认证。
+
+## 1.3. 原生工程验收的跨目录交接
+
+仅适用已获授权的 Multica 工程任务。每席从自己的干净 Git 根起步，核对实际仓库、当前 base、完整 head 和适用的试合并树。代码送验使用同一完整提交。命令行工单号只用于定位。身份由平台注入的任务 CLI、工单负责人、项目资源和生效 Workflow 共同核对。不接受手工提供的 actor、其他工单的 Run、个人 CLI 或非本次交付的材料。
+
+1. **实现席送验。** 在实现阶段用实际候选的开发检查报告执行 `python3 -m scripts.acceptance --multica-issue IAMP-28 submit --task-id <task> --change-report-id <id>`。示例中的工单号须换为本卡。保存返回的 submission ID。禁止混入发行主体、其他工作包或未提交变更。
+2. **当前席位交出材料。** 运行 `python3 -m scripts.acceptance --multica-issue IAMP-28 handoff --submission-id <id> --export-to <新私有绝对目录>`。只转交本次记录、冻结差异、报告及其核验所需的输出。材料可能包含内部信息，只在获准的受限渠道传递，不能提交到 Git 或直接贴到卡上。将返回的唯一 `receipt_line` 单独一行放入本席原始静默交接评论，记录实际候选和材料的授权取得方式。不得改写已发布回执。待来源 Run 完成后才消费。
+3. **下一席独立取回。** 在另一干净检出执行 `python3 -m scripts.acceptance --multica-issue IAMP-28 handoff --submission-id <id> --import-from <本次材料绝对目录>`。目录路径可以不同。导入会核对每层的原始回执、作者、来源 Run 和内容摘要。同名不同内容不覆盖。传输成功只说明材料已经交接，不能当成验收结果。
+4. **验证与审查。** 所有后续命令保留同一 `--multica-issue` 前缀。验证席执行 `validate --submission-id <id>`，按第二步导出新材料。风险计划要求审查时，待合入阶段由独立于实现和验证者的处理人在明确获准审查后导入，运行 `review --validation-id <id> --findings-json <文件>` 并按第二步交接。角色或权限不满足时不得代签。
+5. **复核结果。** 后续获准的原生 Run 导入完整材料，执行 `check --submission-id <id>`。签发和消费时再次核验来源、独立性、冻结输入、风险计划与结果。原始来源、候选或必需证据有变化即停止。需要重新冻结时用新 ID 交接。发布仍走专用 Gate，普通交接不具备发布效力。
+
+`review` 和 `check` 确认验证席的原始回执后，可以从不同的 `PATH`、`TEMP`、`TMP`、`TMPDIR` 和工具安装位置读取历史报告。仍需匹配报告绑定的工具内容与选型、其他环境分量、冻结输入、结果、输出摘要和隔离服务清理回执。`submit` 读取本席开发报告时应沿用生成报告的进程环境。

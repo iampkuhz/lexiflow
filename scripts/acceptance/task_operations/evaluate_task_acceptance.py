@@ -113,7 +113,12 @@ def _inspect_evidence(
         except (ValidationError, ValueError) as exc:
             errors.append(getattr(exc, "code", "validation-identity"))
         try:
-            verify_validation_evidence(repo, submission, validation)
+            verify_validation_evidence(
+                repo,
+                submission,
+                validation,
+                validator_authority_verified=authority is None,
+            )
         except (KeyError, TypeError, RecordError):
             errors.append("validation-evidence-drift")
     if review is not None:

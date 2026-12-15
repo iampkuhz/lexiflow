@@ -214,7 +214,11 @@ def _verify_release_plan(
 
 
 def verify_validation_evidence(
-    repo: Path, submission: dict[str, Any], validation: dict[str, Any]
+    repo: Path,
+    submission: dict[str, Any],
+    validation: dict[str, Any],
+    *,
+    validator_authority_verified: bool = False,
 ) -> None:
     """核对验证报告实际范围与冻结计划一致，开发范围不能冒充完整发行验收。"""
     from scripts.verification.reports.verification_report_store import validate_report
@@ -225,7 +229,13 @@ def verify_validation_evidence(
             read_bound_bytes(repo, descriptor["locator"], descriptor["sha256"]),
             "validation report",
         )
-        validate_report(repo, report)
+        multica_history = (
+            validator_authority_verified
+            and submission.get("release_subject") is None
+            and submission["submitter_identity"].get("client") == "multica"
+            and validation["validator_identity"].get("client") == "multica"
+        )
+        validate_report(repo, report, multica_history=multica_history)
         if (
             report.get("scope") != submission["acceptance_plan"]["verification_scope"]
             or report.get("frozen_input_fingerprint")

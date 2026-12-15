@@ -2,14 +2,23 @@
 
 from __future__ import annotations
 
+import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
-import uuid
 
 from scripts.acceptance.evidence.acceptance_actor_identity import (
     discover_authority,
     verify_authority,
+)
+from scripts.acceptance.evidence.acceptance_record_store import (
+    RecordError,
+    content_hash,
+    delivery_gate_locator,
+    list_layer,
+    load_layer,
+    load_submission,
+    publish_json,
 )
 from scripts.acceptance.evidence.implementation_run_evidence import (
     ProducerError,
@@ -18,15 +27,6 @@ from scripts.acceptance.evidence.implementation_run_evidence import (
 from scripts.acceptance.task_definition.task_acceptance_plan import (
     review_required,
     verify_validation_evidence,
-)
-from scripts.acceptance.evidence.acceptance_record_store import (
-    RecordError,
-    delivery_gate_locator,
-    content_hash,
-    list_layer,
-    load_layer,
-    load_submission,
-    publish_json,
 )
 
 
@@ -39,7 +39,7 @@ class ReviewError(ValueError):
 
 
 def _discover_runtime(repo: Path) -> dict[str, Any]:
-    return discover_authority(repo, ReviewError)
+    return discover_authority(repo, ReviewError, role="reviewer_identity")
 
 
 def _load_submission(repo: Path, submission_id: str) -> dict[str, Any]:
@@ -122,7 +122,9 @@ def _verify_validation(
     if not isinstance(descriptor, dict):
         raise ReviewError("validation-evidence-missing", "report descriptor missing")
     try:
-        verify_validation_evidence(repo, submission, validation)
+        verify_validation_evidence(
+            repo, submission, validation, validator_authority_verified=True
+        )
     except (KeyError, RecordError) as exc:
         raise ReviewError(
             getattr(exc, "code", "validation-evidence-invalid"),
@@ -195,12 +197,13 @@ def review(
     submission_id = validation["submission_id"]
     submission = _load_submission(repo, submission_id)
     from scripts.acceptance.task_operations.run_independent_task_validation import (
+        ValidationError,
         _verify_frozen,
     )
 
     try:
         _verify_frozen(repo, submission)
-    except Exception as exc:
+    except (ValidationError, KeyError, TypeError, ValueError, OSError) as exc:
         raise ReviewError(
             getattr(exc, "code", "submission-not-current"), str(exc)
         ) from None
