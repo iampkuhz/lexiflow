@@ -147,6 +147,7 @@ path_ownership:
     - docs/scenarios/**
     - docs/reference/**
     - docs/reference.md
+    - docs/pull_request_template.md
   - scope: governance.user-docs
     owner: LF-WS-ARCH
     proposed_paths:
@@ -629,6 +630,31 @@ workstreams:
         validation_command: python3 -m scripts.checks.repository.documentation.check_documentation
         required_check_ids:
         - eng.repository.docs
+        depends_on: []
+      - id: LF-TSK-QLT-2580
+        title: 建立 PR 与主工单的创建及回读约定
+        priority: P1
+        task_version: 1
+        change_version: 1.0.0
+        task_source: planning/workstreams.yaml
+        requirement_ids: [LF-REQ-007]
+        estimated_minutes: 30
+        kind: implementation
+        lifecycle_state: READY
+        allowed_files:
+        - harness/agent-policy.md
+        - docs/pull_request_template.md
+        - planning/requirements.md
+        - planning/workstreams.yaml
+        forbidden_files: [secrets/**, .local/**, data/**, .env]
+        deliverable: 主工单绑定规则和 PR 创建模板。
+        acceptance_criteria:
+        - 创建前明确停点及结卡保护，创建后逐卡回读候选，超时先查重。
+        - 未同步时原卡留证，保留主动解绑决定，候选变化须重验。
+        acceptance_evidence:
+        - 文档和登记检查、PR 及工单双向核对与独立复验。
+        validation_command: python3 -m scripts.checks.repository.documentation.check_documentation
+        required_check_ids: [eng.repository.docs, eng.repository.planning]
         depends_on: []
       - id: LF-TSK-QLT-2579
         title: 统一原生接力、PR 候选和交付回收责任
