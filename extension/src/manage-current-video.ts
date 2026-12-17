@@ -52,7 +52,8 @@ export function attachCurrentVideo(context: VideoContext | undefined): (active: 
           !Array.isArray(reply.rows) || !reply.rows.every(isVocabularyRow)) {
         expire(); return;
       }
-      show(reply.rows.length ? "" : "这个视频还没有词汇提示。", reply.rows, reply.videoId, normalizeVideoTitle(reply.title));
+      const displayed = reply.rows.filter(row => row.hintCount > 0);
+      show(displayed.length ? "" : "这个视频还没有词汇提示。", displayed, reply.videoId, normalizeVideoTitle(reply.title));
     } catch { if (id === generation) show("无法读取原视频，请刷新或从视频页重新打开管理页。"); }
     finally {
       if (id === generation && active && !expiry && !document.hidden) timer = window.setTimeout(() => void read(), 2000);

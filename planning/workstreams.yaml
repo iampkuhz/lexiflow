@@ -11258,6 +11258,34 @@ workstreams:
         required_check_ids:
         - eng.extension.quality
         depends_on: []
+      - id: LF-TSK-EXT-1006
+        title: 绑定管理页只展示当前视频回包中提示次数为正的词
+        priority: P1
+        task_version: 1
+        change_version: 1.0.0
+        task_source: openspec/specs/product-architecture/spec.md
+        requirement_ids: [LF-REQ-008]
+        discovered_from: LF-TSK-EXT-1005
+        estimated_minutes: 30
+        kind: implementation
+        lifecycle_state: READY
+        allowed_files:
+        - extension/src/manage-current-video.ts
+        - extension/tests/manage.test.mjs
+        - planning/workstreams.yaml
+        forbidden_files: [backend/**, secrets/**, .local/**, data/**, .env]
+        expected_output: 当前视频按原序显示正次数词条，保留绑定与整包校验，不改变计数、过滤、停提示和近七天统计。
+        deliverable: 管理页回包处理修复、绑定回归及合成视频回放证据。
+        acceptance_criteria:
+        - 混合回包只显示正次数词条。刷新为全零或空数组时清空旧行，保留来源与刷新能力，再次提示后恢复显示。
+        - 页面键不匹配、视频 ID 无效或含非法行时，整包拒绝并清空旧来源和词条。
+        - 未展示的词不入表，首次展示后重绘、停提示和关闭增强均保留一次。切换视频后旧绑定失效，新会话为空。
+        acceptance_evidence:
+        - extension/tests/manage.test.mjs
+        - extension/tests/hint-vocabulary.test.mjs
+        validation_command: python3 -m scripts.verification.commands.run_development_checks
+        required_check_ids: [eng.extension.quality, eng.repository.planning]
+        depends_on: []
   - id: LF-EP-EXT-200
     name: 第二阶段提示处理主线
     capabilities:
