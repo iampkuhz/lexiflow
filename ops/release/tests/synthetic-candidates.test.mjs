@@ -65,8 +65,10 @@ test('single Node transaction builds, assembles and verifies both generations on
     extensionBindings.push(expectedDataset); assert.deepEqual(buildIdentity, identity);
     return { archive: extensionBytes(identity, expectedDataset) };
   } } });
-  t.mock.module('../build/release-image-builder.mjs', { namedExports: { buildCandidateImages: async (request, digest) => {
+  t.mock.module('../build/release-image-builder.mjs', { namedExports: { buildCandidateImages: async (request, digest, progress) => {
     assert.equal(digest, input.podmanBindingSha256);
+    assert.deepEqual(progress, { phase: 'image-build', cleanup: 'NOT_RUN' });
+    progress.cleanup = 'PASS';
     calls.push('images'); assert.equal(request.platform, 'linux/arm64'); imageBindings.push(request.descriptor.dataset);
     assert.equal(request.endpoint, input.endpoint);
     const directory = path.join(request.outputParent, `candidate-${calls.filter(item => item === 'images').length}`); await mkdir(directory);

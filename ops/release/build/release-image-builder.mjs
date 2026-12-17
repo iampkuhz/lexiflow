@@ -206,6 +206,7 @@ async function buildOnePlatform(planItem, contextRoot, candidateDirectory, docke
     const relative = 'images/linux-arm64/runtime-image.tar';
     const destination = path.join(candidateDirectory, ...relative.split('/'));
     await mkdir(path.dirname(destination), { recursive: true, mode: 0o700 });
+    if (dockerContext.synthetic) dockerContext.synthetic.progress.phase = 'image-save';
     await runDocker(['image', 'save', '--output', destination, imageId], { ...dockerContext, cwd: candidateDirectory, timeoutMs: 300_000 });
     const summary = await streamDigest(destination);
     records.push({ role, platform: planItem.platform, path: relative, bytes: summary.bytes, sha256: summary.sha256, imageDigest: imageId });
@@ -213,7 +214,7 @@ async function buildOnePlatform(planItem, contextRoot, candidateDirectory, docke
   return records;
 }
 
-export async function buildCandidateImages(input, syntheticBinding) {
+export async function buildCandidateImages(input, syntheticBinding, progress = {}) {
   if (!exactKeys(input, ['repoRoot', 'artifactRoot', 'descriptor', 'outputParent', 'endpoint', 'platform'])) reject('BUILD_INPUT_INVALID');
   const { repoRoot, artifactRoot, descriptor, outputParent, platform: selectedPlatform } = input;
   if (selectedPlatform !== 'linux/arm64') reject('BUILD_INPUT_INVALID');
@@ -239,7 +240,7 @@ export async function buildCandidateImages(input, syntheticBinding) {
     await writeFile(path.join(configDirectory, 'config.json'), '{"auths":{}}\n', { flag: 'wx', mode: 0o600 });
     const dockerContext = { cwd: candidateDirectory, configDirectory, endpoint, timeoutMs: 30_000 };
     if (syntheticBinding !== undefined) {
-      dockerContext.synthetic = { repo, digest: syntheticBinding, token: randomUUID(), lost: false };
+      dockerContext.synthetic = { repo, digest: syntheticBinding, token: randomUUID(), lost: false, progress };
     }
     const version = parseJson(await runDocker(['version', '--format', '{{json .}}'], dockerContext), 'DOCKER_METADATA_INVALID');
     if (!version || typeof version !== 'object' || Array.isArray(version) || !version.Server) reject('DOCKER_UNAVAILABLE');
@@ -251,10 +252,17 @@ export async function buildCandidateImages(input, syntheticBinding) {
     const contexts = await prepareContext({ ...plan, platforms: [selectedPlan] }, repo, artifacts, candidateDirectory);
     let records;
     try {
+      if (dockerContext.synthetic) progress.cleanup = 'BLOCKED';
       records = await buildOnePlatform(selectedPlan, contexts.get(selectedPlatform), candidateDirectory, dockerContext);
+      if (dockerContext.synthetic) progress.phase = 'image-cleanup';
     } finally {
-      if (dockerContext.synthetic) await removeSyntheticImage(dockerContext, selectedPlan);
+      if (dockerContext.synthetic) {
+        // 构建或保存先失败时仍保留原阶段，只有清理复查成功才确认已清。
+        await removeSyntheticImage(dockerContext, selectedPlan);
+        progress.cleanup = 'PASS';
+      }
     }
+    if (dockerContext.synthetic) progress.phase = 'image-verification';
     let currentPlan;
     try { currentPlan = await prepareImageBuild({ repoRoot, artifactRoot, descriptor }); }
     catch { reject('BUILD_INPUT_CHANGED'); }

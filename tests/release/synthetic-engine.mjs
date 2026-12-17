@@ -9,7 +9,7 @@ import { podman, ok } from '../../ops/podman/tests/candidate-engine.mjs';
 
 const root = path.dirname(process.env.PATH.split(path.delimiter)[0]);
 const read = file => JSON.parse(fs.readFileSync(file, 'utf8'));
-const { endpoint, base, fault } = read(path.join(root, 'host.json'));
+const { endpoint, base, fault: configuredFault, faultVersion } = read(path.join(root, 'host.json'));
 const log = event => fs.appendFileSync(path.join(root, 'events'), event + '\n');
 const imageFile = path.join(root, 'built.json');
 const otherBuild = path.join(root, 'other-build.json');
@@ -19,6 +19,8 @@ function docker(args) {
   assert.equal(args[0], '--config');
   assert.deepEqual(args.slice(2, 4), ['--host', endpoint]);
   const [op, sub, name] = args.slice(4);
+  const fault = faultVersion === undefined || (fs.existsSync(imageFile) && read(imageFile).version === faultVersion)
+    ? configuredFault : undefined;
   const flag = key => args[args.indexOf(key) + 1];
   if (op === 'version') return { Server: { Version: 'test' } };
   if (op === 'info') return { OSType: 'linux', Architecture: 'arm64' };

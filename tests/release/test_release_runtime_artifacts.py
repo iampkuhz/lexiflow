@@ -273,7 +273,48 @@ class TestFixedSyntheticBridge(unittest.TestCase):
         with self.assertRaisesRegex(ConsumerError, "synthetic-bridge-result-invalid"):
             self._produce(foreign=True)
 
-    def _produce(self, *, corrupt=False, foreign=False):
+    def test_failure_details_cannot_override_process_failure_or_leak_output(self):
+        from dataclasses import replace
+
+        row = {"phase": "image-save", "cleanup": "PASS"}
+        message = {"status": "FAIL", "generations": [row]}
+        failed = artifacts.release_process.ProcessFacts(
+            1, json.dumps(message).encode(), b"/private/secret", False, False, True
+        )
+        for facts in (
+            replace(failed, timed_out=True),
+            replace(failed, overflow=True),
+            replace(failed, cleanup_succeeded=False),
+            replace(failed, returncode=0),
+            replace(failed, returncode=7),
+            replace(failed, stdout=b'{"status":"PASS",' + failed.stdout[1:]),
+            replace(failed, stdout=b"/private/secret"),
+            *(replace(failed, stdout=json.dumps({**message, "generations": rows}).encode())
+              for rows in (
+                  [{**row, "detail": "/private/secret"}],
+                  [{**row, "phase": "/private/secret"}],
+                  [{**row, "phase": "image-cleanup"}],
+                  [row, row],
+                  [row, row, row],
+              )),
+        ):
+            with self.subTest(facts=facts), self.assertRaises(artifacts.ConsumerError) as raised:
+                self._produce(facts=facts)
+            self.assertEqual(raised.exception.status, "FAIL")
+            self.assertEqual(raised.exception.generations, [])
+            self.assertNotIn("secret", str(raised.exception))
+
+    def test_post_build_drift_still_blocks_and_retains_cleanup_failure(self):
+        raw = b'{"status":"FAIL","generations":[{"phase":"image-cleanup","cleanup":"BLOCKED"}]}'
+        facts = artifacts.release_process.ProcessFacts(1, raw, b"", False, False, True)
+        with self.assertRaisesRegex(artifacts.ConsumerError, "release-docker-binding-changed") as raised:
+            self._produce(facts=facts, drift=True)
+        self.assertEqual(raised.exception.generations, [{
+            "generation": 1, "status": "FAIL", "phase": "image-cleanup",
+            "code": "IMAGE_CLEANUP_UNPROVEN", "cleanup": "BLOCKED",
+        }])
+
+    def _produce(self, *, corrupt=False, foreign=False, facts=None, drift=False):
         from types import SimpleNamespace
 
         with tempfile.TemporaryDirectory() as directory:
@@ -316,7 +357,8 @@ class TestFixedSyntheticBridge(unittest.TestCase):
             from scripts.checks.release.source.check_synthetic_release_lifecycle import PinnedEngine
             binding = PinnedEngine(SimpleNamespace(endpoint="unix:///synthetic.sock"), "b" * 64)
 
-            def bridge(argv, cwd, env, timeout, *, input_stream):
+            def bridge(argv, cwd, env, timeout, limit, *, input_stream):
+                self.assertEqual((timeout, limit), (3600, 1_048_576))
                 self.assertEqual(
                     argv,
                     [
@@ -336,6 +378,8 @@ class TestFixedSyntheticBridge(unittest.TestCase):
                         "datasets": rows,
                     },
                 )
+                if facts is not None:
+                    return facts
                 parent = root if foreign else scratch / "synthetic-releases"
                 parent.mkdir(exist_ok=True)
                 candidates = []
@@ -363,7 +407,7 @@ class TestFixedSyntheticBridge(unittest.TestCase):
                             "candidateSha256": hashlib.sha256(marker).hexdigest(),
                         }
                     )
-                return json.dumps(
+                stdout = json.dumps(
                     {
                         "candidates": candidates,
                         "datasets": [
@@ -373,7 +417,8 @@ class TestFixedSyntheticBridge(unittest.TestCase):
                         "softwareVersion": "2.0.0",
                         "apiContract": "caption-hints.v5",
                     }
-                ).encode(), b""
+                ).encode()
+                return artifacts.release_process.ProcessFacts(0, stdout, b"", False, False, True)
 
             with (
                 patch.object(artifacts, "build_local_inputs", return_value=built),
@@ -384,12 +429,10 @@ class TestFixedSyntheticBridge(unittest.TestCase):
                 ),
                 patch(
                     "ops.release.host_resources.release_docker_preflight.recheck",
-                    return_value=SimpleNamespace(status="PASS"),
+                    side_effect=[SimpleNamespace(status="PASS"),
+                                 SimpleNamespace(status="FAIL" if drift else "PASS")],
                 ),
-                patch(
-                    "scripts.checks.release.source.check_synthetic_release_lifecycle._run_bounded",
-                    side_effect=bridge,
-                ) as run,
+                patch.object(artifacts.release_process, "run_owned", side_effect=bridge) as run,
             ):
                 result = artifacts.produce_candidates(repo, scratch, {}, binding)
             run.assert_called_once()

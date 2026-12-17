@@ -11,10 +11,15 @@ import subprocess
 import zipfile
 from collections.abc import Mapping
 from pathlib import Path
+from typing import BinaryIO
 
+from ops.release.host_resources import release_process_control as release_process
 from scripts.checks.release.source.check_synthetic_release_lifecycle import (
     ConsumerError,
     PinnedEngine,
+    _pairs,
+    _reject_constant,
+    mark_completed,
 )
 
 
@@ -334,6 +339,88 @@ def _source_identity(repo: Path, env: Mapping[str, str]) -> tuple[str, str]:
     return version, commit
 
 
+_BUILD_FAILURES = {
+    "candidate-prepare": ("CANDIDATE_PREPARE_FAILED", {"NOT_RUN"}),
+    "image-build": ("IMAGE_BUILD_FAILED", {"NOT_RUN", "PASS", "BLOCKED"}),
+    "image-save": ("IMAGE_SAVE_FAILED", {"PASS", "BLOCKED"}),
+    "image-cleanup": ("IMAGE_CLEANUP_UNPROVEN", {"BLOCKED"}),
+    "image-verification": ("IMAGE_VERIFICATION_FAILED", {"PASS"}),
+    "candidate-assemble": ("CANDIDATE_ASSEMBLY_FAILED", {"PASS"}),
+    "candidate-verification": ("CANDIDATE_VERIFICATION_FAILED", {"PASS"}),
+}
+
+
+def _build_failure_records(raw: bytes) -> list[dict]:
+    """只从严格的失败消息重建摘要。代次由顺序确定，错误码由本地映射。"""
+    if not raw or len(raw) > 1024:
+        return []
+    try:
+        message = json.loads(
+            raw.decode("utf-8"),
+            object_pairs_hook=_pairs,
+            parse_constant=_reject_constant,
+        )
+        if (
+            not isinstance(message, dict)
+            or set(message) != {"status", "generations"}
+            or message["status"] != "FAIL"
+        ):
+            return []
+        rows = message["generations"]
+        if not isinstance(rows, list) or len(rows) not in (1, 2):
+            return []
+        records = []
+        for generation, row in enumerate(rows, 1):
+            if not isinstance(row, dict) or set(row) != {"phase", "cleanup"}:
+                return []
+            phase, cleanup = row["phase"], row["cleanup"]
+            failed = generation == len(rows)
+            code = None
+            if failed:
+                code, allowed = _BUILD_FAILURES[phase]
+                if cleanup not in allowed:
+                    return []
+            elif phase != "candidate-verified" or cleanup != "PASS":
+                return []
+            records.append(
+                {
+                    "generation": generation,
+                    "status": "FAIL" if failed else "PASS",
+                    "phase": phase,
+                    "code": code,
+                    "cleanup": cleanup,
+                }
+            )
+        return records
+    except (ValueError, TypeError, KeyError, RecursionError):
+        return []
+
+
+def _run_bridge(repo: Path, env: Mapping[str, str], stream: BinaryIO) -> bytes:
+    """保留原非零退出判据，仅解析已完整回收的构建器主动报告的失败。"""
+    builder = repo / "ops/release/test_tools/build-synthetic-release-candidates.mjs"
+    try:
+        facts = release_process.run_owned(
+            ["node", str(builder)], repo, env, 3600, 1_048_576, input_stream=stream
+        )
+    except release_process.ProcessError as exc:
+        raise ConsumerError(exc.status, exc.reason) from None
+    try:
+        stdout, _ = facts.checked_output()
+    except release_process.ProcessError as exc:
+        error = ConsumerError(exc.status, exc.reason)
+        if (
+            facts.returncode == 1
+            and facts.cleanup_succeeded
+            and not facts.timed_out
+            and not facts.overflow
+        ):
+            error.generations = _build_failure_records(facts.stdout)
+        raise error from None
+    mark_completed()
+    return stdout
+
+
 def produce_candidates(
     repo: Path, scratch: Path, env: Mapping[str, str], binding: PinnedEngine
 ) -> dict[str, object]:
@@ -341,11 +428,6 @@ def produce_candidates(
     import tempfile
 
     from scripts.checks.release.source import candidate_runtime
-    from scripts.checks.release.source.check_synthetic_release_lifecycle import (
-        _pairs,
-        _reject_constant,
-        _run_bounded,
-    )
 
     inputs = build_local_inputs(repo, scratch, env)
     pipeline_env = {
@@ -384,23 +466,19 @@ def produce_candidates(
             json.dumps(request, separators=(",", ":"), ensure_ascii=False).encode()
         )
         stream.seek(0)
+        generations = []
         try:
-            stdout, _ = _run_bounded(
-                [
-                    "node",
-                    str(
-                        repo
-                        / "ops/release/test_tools/build-synthetic-release-candidates.mjs"
-                    ),
-                ],
-                repo,
-                pipeline_env,
-                3600,
-                input_stream=stream,
-            )
+            stdout = _run_bridge(repo, pipeline_env, stream)
+        except ConsumerError as failure:
+            generations = failure.generations
+            raise
         finally:
-            binding.recheck()
-            candidate_runtime.check_binding(binding.endpoint, binding.digest)
+            try:
+                binding.recheck()
+                candidate_runtime.check_binding(binding.endpoint, binding.digest)
+            except ConsumerError as drift:
+                drift.generations = generations
+                raise
     try:
         result = json.loads(
             stdout, object_pairs_hook=_pairs, parse_constant=_reject_constant

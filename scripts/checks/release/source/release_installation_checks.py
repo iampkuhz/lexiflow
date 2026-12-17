@@ -66,14 +66,15 @@ def _marker(scratch: Path, target: dict, evidence: Mapping[str, Any]) -> dict:
     return marker
 
 
-def _check_generation(
-    value: dict, marker: dict, dataset: dict, sql_version: str
-) -> None:
+def _check_identity(value: dict, marker: dict) -> None:
     target = value["target"]
     if target["buildIdentity"] != marker["buildIdentity"] or target[
         "manifestSha256"
     ] != marker.get("manifestSha256"):
         raise ConsumerError("FAIL", "release-candidate-source-mismatch")
+
+
+def _check_dataset(value: dict, dataset: dict, sql_version: str) -> None:
     phase = next(item for item in value["phases"] if item["id"] == "target-clean-init")
     expected = {
         "releaseId": "synthetic-" + dataset["sha256"],
@@ -120,7 +121,7 @@ def _summary(generation: int, value: dict) -> dict:
     return {
         "generation": generation,
         "status": value["status"],
-        "phase": "final-cleanup" if passed else phase,
+        "phase": "binding-recheck" if passed else phase,
         "code": None
         if passed
         else (
@@ -182,7 +183,7 @@ def execute_lifecycle(
             if remaining <= 0:
                 raise ConsumerError("BLOCKED", "candidate-runtime-lifecycle-timeout")
             request = {"target": target, "podmanBindingSha256": binding.digest}
-            summary["cleanup"] = "BLOCKED"
+            summary.update(phase="candidate-runtime", cleanup="BLOCKED")
             try:
                 value = candidate_runtime.run_candidate(
                     fixture_root, request, env, remaining
@@ -194,7 +195,11 @@ def execute_lifecycle(
                 raise ConsumerError(
                     value["status"], "candidate-runtime-result-not-pass"
                 )
-            _check_generation(value, marker, dataset, evidence["sqlVersion"])
+            summary["phase"] = "candidate-verification"
+            _check_identity(value, marker)
+            summary["phase"] = "dataset-verification"
+            _check_dataset(value, dataset, evidence["sqlVersion"])
+            summary["phase"] = "final-cleanup"
             results.append(value)
         except ConsumerError as exc:
             if not summary.get("code"):

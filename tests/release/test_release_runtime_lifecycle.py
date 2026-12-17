@@ -351,7 +351,7 @@ class TestReleaseRuntimeLifecycle(unittest.TestCase):
             run.return_value = (output, b"")
             with self.assertRaisesRegex(
                 ConsumerError, "candidate-published-dataset-mismatch"
-            ):
+            ) as raised:
                 lifecycle.execute_lifecycle(
                     scratch,
                     evidence,
@@ -359,6 +359,10 @@ class TestReleaseRuntimeLifecycle(unittest.TestCase):
                     {"PATH": os.environ["PATH"], "HOME": str(Path.home())},
                     fixture_root=fixture,
                 )
+            self.assertEqual(raised.exception.generations, [{
+                "generation": 1, "status": "FAIL", "phase": "dataset-verification",
+                "code": "candidate-published-dataset-mismatch", "cleanup": "PASS",
+            }])
 
     @patch(
         "ops.release.host_resources.release_docker_preflight.recheck",
@@ -380,7 +384,7 @@ class TestReleaseRuntimeLifecycle(unittest.TestCase):
             run.return_value = (output, b"")
             with self.assertRaisesRegex(
                 ConsumerError, "candidate-published-dataset-mismatch"
-            ):
+            ) as raised:
                 lifecycle.execute_lifecycle(
                     scratch,
                     evidence,
@@ -388,6 +392,8 @@ class TestReleaseRuntimeLifecycle(unittest.TestCase):
                     {"PATH": os.environ["PATH"], "HOME": str(Path.home())},
                     fixture_root=fixture,
                 )
+            self.assertEqual(raised.exception.generations[0]["phase"], "dataset-verification")
+            self.assertEqual(raised.exception.generations[0]["cleanup"], "PASS")
 
     def test_failure_after_first_generation_retains_safe_phase_and_cleanup(self):
         with tempfile.TemporaryDirectory() as temp:

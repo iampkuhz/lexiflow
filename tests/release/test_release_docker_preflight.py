@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import contextlib
 import copy
 import hashlib
+import io
 import json
 import os
 import shlex
@@ -17,6 +19,7 @@ import tempfile
 import threading
 import time
 import unittest
+import uuid
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 from unittest.mock import patch
@@ -642,7 +645,7 @@ elif "compose" in args:
                 events.write_text("")
                 with (patch.object(artifacts, "build_local_inputs", return_value={
                     **inputs, "artifact_root":scratch / "artifacts"
-                }), self.assertRaisesRegex(runtime.ConsumerError, "release-command-failed")):
+                }), self.assertRaisesRegex(runtime.ConsumerError, "release-command-failed") as raised):
                     artifacts.produce_candidates(fixture, scratch, env, binding)
                 first = "sha256:" + inputs["producer"]["datasets"][0]["sha256"]
                 expected = ["build " + first]
@@ -650,7 +653,93 @@ elif "compose" in args:
                     expected.append("remove " + first)
                 self.assertEqual(events.read_text().splitlines(), expected)
                 self.assertEqual(image.exists(), fault not in ("before-iid", "save"))
+                record, = raised.exception.generations
+                self.assertEqual(record["cleanup"], "BLOCKED" if image.exists() else "PASS")
+                if fault == "before-iid":
+                    self.assertEqual(record["phase"], "image-build")
                 image.unlink(missing_ok=True)
+
+    def test_synthetic_failure_report_identifies_generation_phase_and_cleanup(self):
+        from scripts.checks.release.source import (
+            candidate_runtime,
+            check_synthetic_release_lifecycle as runtime,
+            release_test_artifact_builder as artifacts,
+        )
+        from scripts.verification.execution.check_runner import resolve_child_check
+        from tests.release.synthetic_candidate_fixture import prepare
+
+        endpoint, _, _ = self._podman_http_server()
+        source, env, inputs = prepare(self.root, endpoint)
+        repo = Path(__file__).resolve().parents[2]
+        check_id = "eng.release.lifecycle-runtime"
+        snapshot = runtime.snapshot_check_inputs(repo, resolve_child_check(repo, check_id))
+        host = self.root / "host.json"
+        config = json.loads(host.read_bytes())
+        bounded = runtime._run_bounded
+
+        def local_inputs(fixture, scratch, _env):
+            jar = Path("backend/product/api/build/release/boot/api-release-runtime.jar")
+            (fixture / jar).parent.mkdir(parents=True)
+            shutil.copyfile(source / jar, fixture / jar)
+            (fixture / "extension/dist").mkdir()
+            (scratch / "artifacts").mkdir()
+            shutil.copytree(self.root / "producer-output", scratch / "producer-output")
+            return {**inputs, "artifact_root": scratch / "artifacts"}
+
+        def observe(argv, *args, **kwargs):
+            data, err = bounded(argv, *args, **kwargs)
+            if fault == "version" and argv == ["node", candidate_runtime.CHECKER]:
+                result = json.loads(data)
+                self.assertEqual(result["status"], "PASS")
+                for phase in result["phases"]:
+                    api = phase["facts"].get("apiIdentity")
+                    if api and api["datasetVersion"] == version:
+                        api["datasetVersion"] = 99
+                data = json.dumps(result).encode()
+            return data, err
+
+        for generation, row in enumerate(inputs["producer"]["datasets"], 1):
+            version = row["datasetVersion"]
+            for fault, phase, code, cleanup in (
+                ("save", "image-save", "IMAGE_SAVE_FAILED", "PASS"),
+                ("residue", "image-cleanup", "IMAGE_CLEANUP_UNPROVEN", "BLOCKED"),
+                ("version", "dataset-verification", "candidate-published-dataset-mismatch", "PASS"),
+            ):
+                with self.subTest(generation=generation, fault=fault):
+                    host.write_text(json.dumps({**config, "fault": fault, "faultVersion": version}))
+                    image = self.root / "built.json"
+                    image.unlink(missing_ok=True)
+                    envelope = {
+                        "schema_version": runtime.VERIFY_CHILD_INPUT_SCHEMA,
+                        "run_id": str(uuid.uuid4()), "check_id": check_id, "snapshot": snapshot,
+                    }
+                    stdin = io.TextIOWrapper(io.BytesIO(json.dumps(envelope).encode()))
+                    with (
+                        stdin, patch.object(sys, "stdin", stdin),
+                        contextlib.redirect_stdout(io.StringIO()) as stdout,
+                        patch.dict(os.environ, env),
+                        patch.object(runtime, "_require_supported_host"),
+                        patch.object(runtime, "_check_environment", return_value=[]),
+                        patch.object(artifacts, "build_local_inputs", side_effect=local_inputs),
+                        patch.object(runtime, "_run_bounded", side_effect=observe),
+                    ):
+                        self.assertEqual(runtime.main(), 0)
+                    report = json.loads(stdout.getvalue())
+                    self.assertEqual(report["status"], "FAIL")
+                    self.assertEqual(report["failures"], 1)
+                    self.assertEqual(report["run_id"], envelope["run_id"])
+                    self.assertEqual(image.exists(), fault == "residue")
+                    expected = []
+                    if generation == 2:
+                        expected.append({
+                            "generation": 1, "status": "PASS", "code": None, "cleanup": "PASS",
+                            "phase": "final-cleanup" if fault == "version" else "candidate-verified",
+                        })
+                    expected.append({
+                        "generation": generation, "status": "FAIL",
+                        "phase": phase, "code": code, "cleanup": cleanup,
+                    })
+                    self.assertEqual(report.get("generations"), expected)
 
     def test_candidate_binding_checks_real_socket_and_native_store_across_languages(self):
         endpoint, version, info = self._podman_http_server()

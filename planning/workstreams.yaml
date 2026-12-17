@@ -631,6 +631,41 @@ workstreams:
         required_check_ids:
         - eng.repository.docs
         depends_on: []
+      - id: LF-TSK-QLT-2585
+        title: 在合成安装最终报告中定位逐代构建、资料核验和清理失败
+        priority: P1
+        task_version: 1
+        change_version: 1.0.0
+        task_source: planning/workstreams.yaml
+        requirement_ids: [LF-REQ-009]
+        discovered_from: LF-TSK-QLT-2584
+        estimated_minutes: 55
+        kind: implementation
+        lifecycle_state: READY
+        allowed_files:
+        # 同一 PR 送验须覆盖原检查声明。本次不改声明或放宽检查范围。
+        - config/engineering/module-checks.yaml
+        - planning/workstreams.yaml
+        - ops/release/build/release-image-builder.mjs
+        - ops/release/host_resources/release_process_control.py
+        - ops/release/test_tools/build-synthetic-release-candidates.mjs
+        - ops/release/tests/synthetic-candidates.test.mjs
+        - scripts/checks/release/source/release_installation_checks.py
+        - scripts/checks/release/source/release_test_artifact_builder.py
+        - tests/release/synthetic-engine.mjs
+        - tests/release/test_release_docker_preflight.py
+        - tests/release/test_release_runtime_artifacts.py
+        - tests/release/test_release_runtime_lifecycle.py
+        forbidden_files: [secrets/**, .local/**, data/**, .env, backend/product/**, extension/**]
+        deliverable: 合成构建与安装逐代失败摘要和最终 JSON 回归，保留原候选协议、引擎绑定及资源归属检查。
+        acceptance_criteria:
+        - 两代分别注入保存失败和镜像残留，报告区分失败阶段、错误码和清理结果，第二代失败保留首代结果。
+        - 资料版本不符归入资料核对，保留实际清理结果。报告仅含受限字段，错误、缺证或清理不明不能通过。
+        - 正常两代各八阶段、实际候选合成输入及其他构建隔离继续通过。
+        acceptance_evidence: [两代故障注入和无故障对照、冻结开发报告、独立验证及审查。]
+        validation_command: python3 -m unittest tests.release.test_release_docker_preflight tests.release.test_release_runtime_lifecycle tests.release.test_release_runtime_artifacts tests.release.test_release_runtime_check
+        required_check_ids: [eng.release.docker-contract, eng.release.build, eng.release.python-tests, eng.verification.module-tests, eng.repository.python-quality, eng.repository.docs, eng.repository.planning]
+        depends_on: []
       - id: LF-TSK-QLT-2584
         title: 统一两代合成安装与实际候选的 Podman 绑定和运行请求
         priority: P1

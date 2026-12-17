@@ -85,7 +85,7 @@ export function syntheticLayout(root, scratch) {
   return { artifactRoot, imageParent, releaseParent };
 }
 
-export async function assembleSyntheticCandidates(raw) {
+export async function assembleSyntheticCandidates(raw, generations = []) {
   const input = validateSyntheticInput(raw);
   const scratch = input.scratchDirectory;
   await safePath(scratch, true);
@@ -122,6 +122,8 @@ export async function assembleSyntheticCandidates(raw) {
   const { createExtensionZip } = await import(pathToFileURL(path.join(ROOT, 'extension/scripts/packaging/package-extension-release.mjs')));
   const candidates = [];
   for (const [i, row] of input.datasets.entries()) {
+    const progress = { phase: 'candidate-prepare', cleanup: 'NOT_RUN' };
+    generations.push(progress);
     const selected = { releaseId: `synthetic-${row.sha256}`,
       preparationId: `synthetic-${sha(row.preparationPolicy)}`, ruleId: 'synthetic-no-model' };
     const expectedDataset = { ...selected, sqlVersion: sqlSha, sha256: row.sha256 };
@@ -137,23 +139,28 @@ export async function assembleSyntheticCandidates(raw) {
     const datasetPath = `dataset/${row.file}`;
     await mkdir(path.dirname(path.join(artifactRoot, datasetPath)), { recursive: true, mode: 0o700 });
     await writeFile(path.join(artifactRoot, datasetPath), datasetBytes[i], { flag: 'wx', mode: 0o600 });
+    progress.phase = 'image-build';
     const image = await buildCandidateImages({ repoRoot: ROOT, artifactRoot, outputParent: imageParent,
       endpoint: input.endpoint, platform: 'linux/arm64', descriptor: { schemaVersion: 1,
         softwareVersion: identity.softwareVersion, sourceCommit: identity.sourceCommit,
         jar: { path: 'api.jar', ...fact(jar) }, apiContract: 'caption-hints.v5', sqlVersion: sqlSha,
         dataset: { path: datasetPath, bytes: row.bytes, sha256: row.sha256, ...selected },
-        notices: noticeRecords.map(({ path: noticePath, bytes, sha256 }) => ({ path: noticePath, bytes, sha256 })) } }, input.podmanBindingSha256);
+        notices: noticeRecords.map(({ path: noticePath, bytes, sha256 }) => ({ path: noticePath, bytes, sha256 })) } }, input.podmanBindingSha256, progress);
+    if (progress.cleanup !== 'PASS') fail();
+    progress.phase = 'candidate-assemble';
     const imageSha = sha(await bytes(path.join(image.candidateDirectory, 'candidate.json'), 2_000_000));
     const records = [...baseRecords, extensionRecord, { role: 'runtime-image', platform: 'linux/arm64',
       licenseIds: ['lexiflow', 'api-runtime'] }];
     const assembled = await assembleReleaseCandidate({ repoRoot: ROOT, artifactRoot, outputParent: releaseParent,
       imageCandidates: [{ directory: image.candidateDirectory, sha256: imageSha }],
       descriptor: syntheticDescriptor(identity, records, licenses, { ...row, sha256: row.sha256 }, sqlSha) });
+    progress.phase = 'candidate-verification';
     const candidateSha256 = sha(await bytes(path.join(assembled.candidateDirectory, 'candidate.json'), 2_000_000));
     const verified = await verifyReleaseCandidate({ candidateDirectory: assembled.candidateDirectory, candidateSha256 });
     if (verified.candidateSha256 !== candidateSha256 || verified.buildIdentity.buildId !== identity.buildId
       || !within(releaseParent, assembled.candidateDirectory)) fail();
     candidates.push({ candidateDirectory: assembled.candidateDirectory, candidateSha256 });
+    progress.phase = 'candidate-verified';
   }
   return { candidates, datasets: input.datasets.map(row => ({ version: row.datasetVersion, sha256: row.sha256 })),
     softwareVersion: identity.softwareVersion, apiContract: 'caption-hints.v5' };
@@ -171,8 +178,16 @@ export async function readSyntheticInput(stream) {
 let direct = false;
 try { direct = realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url)); } catch {}
 if (direct) {
+  const generations = [];
   try {
     if (process.argv.length !== 2) fail();
-    process.stdout.write(`${JSON.stringify(await assembleSyntheticCandidates(await readSyntheticInput(process.stdin)))}\n`);
-  } catch { process.stderr.write('SYNTHETIC_CANDIDATES_FAILED\n'); process.exitCode = 1; }
+    process.stdout.write(`${JSON.stringify(await assembleSyntheticCandidates(await readSyntheticInput(process.stdin), generations))}\n`);
+  } catch {
+    process.exitCode = 1;
+    // 只发送本次固定阶段和清理状态，不透出异常、路径、令牌或命令输出。
+    if (generations.length) process.stdout.write(JSON.stringify({
+      status: 'FAIL', generations: generations.map(({ phase, cleanup }) => ({ phase, cleanup })),
+    }) + '\n');
+    process.stderr.write('SYNTHETIC_CANDIDATES_FAILED\n');
+  }
 }

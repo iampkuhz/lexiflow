@@ -39,6 +39,16 @@ class ProcessFacts:
     overflow: bool
     cleanup_succeeded: bool
 
+    def checked_output(self) -> tuple[bytes, bytes]:
+        """只有正常退出且进程组已回收的命令才能交付成功输出。"""
+        if self.overflow:
+            raise ProcessError("FAIL", "release-command-output-limit")
+        if self.timed_out:
+            raise ProcessError("FAIL", "release-command-timeout")
+        if self.returncode != 0 or not self.cleanup_succeeded:
+            raise ProcessError("FAIL", "release-command-failed")
+        return self.stdout, self.stderr
+
 
 def _darwin_group_only_zombies(pgid: int) -> bool:
     """仅在 Darwin 的 EPERM 后，核实固定进程组内已无可运行成员。"""
@@ -347,10 +357,4 @@ def run_bounded(
 ) -> tuple[bytes, bytes]:
     """消费 owned 进程事实，只有真实零退出且完整清理才返回输出。"""
     facts = run_owned(argv, cwd, env, timeout, limit, input_stream=input_stream)
-    if facts.overflow:
-        raise ProcessError("FAIL", "release-command-output-limit")
-    if facts.timed_out:
-        raise ProcessError("FAIL", "release-command-timeout")
-    if facts.returncode != 0 or not facts.cleanup_succeeded:
-        raise ProcessError("FAIL", "release-command-failed")
-    return facts.stdout, facts.stderr
+    return facts.checked_output()
