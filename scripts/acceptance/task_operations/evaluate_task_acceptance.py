@@ -519,6 +519,7 @@ def _evaluate_conditions(
                         }
                     ),
                     _candidate_directory,
+                    submission.get("release_subject"),
                 )
             # 结果交付边界重新读取目录、receipt、附件和身份来源；不得将索引视为新鲜度证明。
             fresh_submission = load_submission(repo, submission_id)

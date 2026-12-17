@@ -321,9 +321,14 @@ def _node_proof(root: Path, request: dict[str, Any]) -> dict[str, Any]:
 
 
 def _prove_candidate(
-    repo: Path, proof: dict[str, Any], candidate: Path
+    repo: Path,
+    proof: dict[str, Any],
+    candidate: Path,
+    subject: dict[str, Any] | None,
 ) -> tuple[dict[str, Any], bytes, dict[str, Any]]:
     """同一 Gate 读取窗口内验证一次带完整前后稳定性证明的候选。"""
+    if not subject or str(candidate) != subject["target"]["candidate_directory"]:
+        raise CandidateProofError("release-candidate-mismatch")
     value, stdout, descriptor = _extract(repo, proof)
     target = value["target"]
     expected = {

@@ -190,6 +190,22 @@ def _verify_release_plan(
             raise ValueError(
                 "freeze omits or changes the current full repository baseline"
             )
+        for check in selected:
+            if "candidate-runtime-request" not in check.get("required_environment", []):
+                continue
+            from scripts.verification.execution.check_runner import (
+                CANDIDATE_REQUEST_INPUT,
+            )
+
+            rows = freeze["input_snapshots"][check["check_id"]]["files"]
+            if [
+                row["sha256"]
+                for row in rows
+                if row["locator"] == CANDIDATE_REQUEST_INPUT
+            ] != [subject["runtime_request_sha256"]]:
+                raise ValueError(
+                    "runtime request differs from the frozen release subject"
+                )
         risk = {
             "schema_version": "lexiflow.release-risk-assessment.v1",
             "level": "formal-release",
@@ -211,6 +227,28 @@ def _verify_release_plan(
             raise ValueError("release assessment or freeze differs from derived plan")
     except (KeyError, TypeError, ValueError, RecordError, yaml.YAMLError) as exc:
         raise RecordError("release-plan-drift", str(exc)) from None
+
+
+def verify_candidate_report(submission: dict[str, Any], report: dict[str, Any]) -> None:
+    """核对正式报告的原始请求摘要和实际运行候选，防止同版本的异机证据混用。"""
+    subject = submission.get("release_subject")
+    if subject is None or report.get("result") != "PASS":
+        return
+    matches = [
+        row
+        for row in report["checks"]
+        if row["check_id"] == "eng.release.candidate-runtime"
+    ]
+    if len(matches) != 1:
+        raise ValueError("candidate runtime check missing or ambiguous")
+    envelope = matches[0]["result_contract"]["report"]
+    target = envelope["runtime"]["target"]
+    if (
+        envelope["request_sha256"] != subject["runtime_request_sha256"]
+        or target["candidateSha256"] != subject["target"]["candidate_sha256"]
+        or target["buildIdentity"] != subject["build_identity"]
+    ):
+        raise ValueError("candidate runtime differs from frozen release subject")
 
 
 def verify_validation_evidence(
@@ -236,6 +274,7 @@ def verify_validation_evidence(
             and validation["validator_identity"].get("client") == "multica"
         )
         validate_report(repo, report, multica_history=multica_history)
+        verify_candidate_report(submission, report)
         if (
             report.get("scope") != submission["acceptance_plan"]["verification_scope"]
             or report.get("frozen_input_fingerprint")

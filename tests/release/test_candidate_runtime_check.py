@@ -32,7 +32,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def request(root: Path) -> dict:
-    return {"target": {"candidateDirectory": str(root / "target"), "candidateSha256": "b" * 64}}
+    return {"podmanBindingSha256": "e" * 64, "target": {"candidateDirectory": str(root / "target"), "candidateSha256": "b" * 64}}
 
 
 def result(data: dict) -> dict:
@@ -95,10 +95,12 @@ class CandidateRuntimeCheckTests(unittest.TestCase):
         self.file.write_text(json.dumps(self.request))
         self.env = {
             check.REQUEST_ENV: str(self.file),
+            check.ENDPOINT_ENV: "unix:///private/isolated.sock",
             "PATH": os.environ.get("PATH", ""),
             "OPENAI_API_KEY": "must-not-pass",
             "NODE_OPTIONS": "must-not-pass",
         }
+        self.enterContext(patch.dict(os.environ, {check.REQUEST_ENV: str(self.file)}))
         self.declared = {
             "check_id": "eng.release.candidate-runtime",
             "scope": "repository-baseline",
@@ -185,6 +187,7 @@ class CandidateRuntimeCheckTests(unittest.TestCase):
             self.assertEqual(root, self.root)
             self.assertEqual(timeout, 2100)
             self.assertEqual(json.load(input_stream), self.request)
+            self.assertEqual(env[check.ENDPOINT_ENV], self.env[check.ENDPOINT_ENV])
             self.assertNotIn("OPENAI_API_KEY", env)
             self.assertNotIn("NODE_OPTIONS", env)
             return json.dumps(expected).encode(), b"private"
@@ -232,6 +235,22 @@ class CandidateRuntimeCheckTests(unittest.TestCase):
             with self.assertRaises(check.ConsumerError):
                 check.run_consumer(self.root, altered, self.env)
             (self.root / "source.txt").write_text("drift")
+            with self.assertRaisesRegex(check.ConsumerError, "snapshot-mismatch"):
+                check.run_consumer(self.root, self.envelope, self.env)
+            child.assert_not_called()
+
+    def test_no_spawn_with_missing_endpoint_or_replaced_request(self):
+        with (
+            patch(
+                "scripts.verification.planning.check_definitions.load_declarations",
+                return_value={"checks": [self.declared]},
+            ),
+            patch.object(check.process_runtime, "_run_bounded") as child,
+        ):
+            with self.assertRaisesRegex(check.ConsumerError, "endpoint-unavailable"):
+                check.run_consumer(self.root, self.envelope, {check.REQUEST_ENV: str(self.file)})
+            self.request["podmanBindingSha256"] = "d" * 64
+            self.file.write_text(json.dumps(self.request))
             with self.assertRaisesRegex(check.ConsumerError, "snapshot-mismatch"):
                 check.run_consumer(self.root, self.envelope, self.env)
             child.assert_not_called()
@@ -285,6 +304,45 @@ class CandidateRuntimeCheckTests(unittest.TestCase):
                 self.request,
             )
 
+    def test_consumer_requires_each_negative_probe_even_when_all_phases_pass(self):
+        keys = (
+            "apiPortConflictRejected",
+            "containerNameConflictRejected",
+            "imageLoadFailureRejected",
+            "imagePullFailureRejected",
+        )
+        complete = result(self.request)
+        complete["phases"][0]["facts"].update(dict.fromkeys(keys, True))
+
+        def consume(value):
+            with (
+                patch(
+                    "scripts.verification.planning.check_definitions.load_declarations",
+                    return_value={"checks": [self.declared]},
+                ),
+                patch.object(
+                    check.process_runtime,
+                    "_run_bounded",
+                    return_value=(json.dumps(value).encode(), b""),
+                ),
+            ):
+                return check.run_consumer(self.root, self.envelope, self.env)
+
+        self.assertEqual(consume(complete)["status"], "PASS")
+        for fields in [(key,) for key in keys] + [keys]:
+            for replacement in (None, False, 1):
+                bad = copy.deepcopy(complete)
+                facts = bad["phases"][0]["facts"]
+                for field in fields:
+                    if replacement is None:
+                        del facts[field]
+                    else:
+                        facts[field] = replacement
+                with self.subTest(fields=fields, replacement=replacement):
+                    with self.assertRaises(check.ConsumerError) as raised:
+                        consume(bad)
+                    self.assertEqual(raised.exception.reason, "candidate-runtime-facts-invalid")
+
     def test_shared_contract_rejects_every_missing_fact_and_identity(self):
         good = result(self.request)
         validate_runtime_result(good)
@@ -327,6 +385,7 @@ class CandidateRuntimeCheckTests(unittest.TestCase):
                 ],
             )
             self.assertIn("candidate-runtime-request", declared["required_environment"])
+            self.assertIn("release-arm64-docker-host", declared["required_environment"])
             self.assertIn("ops/podman", declared["input_paths"])
             self.assertEqual(declared["result_contract"]["equals"]["skipped"], 0)
         policy = document["scenario_policy"]["ci_quick"]

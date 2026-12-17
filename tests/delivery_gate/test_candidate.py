@@ -31,6 +31,8 @@ from scripts.verification.planning.check_definitions import load_declarations
 from tests.delivery_gate.fixtures import write_declarations
 from ops.release.integrity.candidate_runtime_result_contract import PHASE_IDS, REQUIRED_FACTS
 from tests.delivery_gate.fixtures import (
+    TASK_ID,
+    PRODUCER_SESSION,
     DeliveryGateFixture,
     VALIDATOR_SESSION,
     make_mock_runtime,
@@ -141,7 +143,29 @@ class CandidateChainTests(unittest.TestCase):
             "manifestSha256": "e" * 64,
             "buildIdentity": self.identity,
         }
-        self.f.create_submission()
+        # 用发行送验入口建立完整链。磁盘材料与原生探测由 test_release_subject 独立实测。
+        from scripts.acceptance.task_operations.submit_task_for_acceptance import submit
+
+        self.subject = {
+            "handoff": {"sha256": "a" * 64},
+            "runtime_request_sha256": "f" * 64,
+            "build_identity": self.identity,
+            "target": {
+                "candidate_directory": str(self.f.root / "candidate"),
+                "candidate_sha256": self.candidate["candidateSha256"],
+            },
+        }
+        self.enterContext(patch(
+            "scripts.acceptance.task_definition.release_subject.read_release_subject",
+            return_value=self.subject,
+        ))
+        with patch(
+            "scripts.agents.identity.execution_identity.discover",
+            return_value=make_mock_runtime(PRODUCER_SESSION),
+        ):
+            self.f.submission_id = submit(
+                self.f.root, task_id=TASK_ID, release_handoff=True
+            )["submission_id"]
         submission = load_submission(self.f.root, self.f.submission_id)
         dataset = {"releaseId": "release", "preparationId": "preparation", "ruleId": "rule", "sqlVersion": "v1", "sha256": "9" * 64}
         api_identity = {"softwareVersion": self.identity["softwareVersion"], "apiContract": "caption-hints.v5", "mode": "formal", "datasetVersion": 1, "publishedDataset": dataset}
@@ -325,6 +349,36 @@ class CandidateChainTests(unittest.TestCase):
             f"tmp/quality/verification/{self.report['run_id']}/eng.release.candidate-runtime.stdout.log",
         )
         self.assertEqual(before, _tree(self.f.root))
+
+    def test_report_and_consumption_require_the_same_candidate_and_binding(self):
+        import copy
+        from scripts.acceptance.task_definition.task_acceptance_plan import verify_candidate_report
+
+        submission = load_submission(self.f.root, self.f.submission_id)
+        for field in ("request_sha256", "candidateSha256", "buildIdentity"):
+            forged = copy.deepcopy(self.report)
+            row = next(item for item in forged["checks"] if item["check_id"] == "eng.release.candidate-runtime")
+            output = row["result_contract"]["report"]
+            if field == "request_sha256":
+                output[field] = "1" * 64
+            else:
+                output["runtime"]["target"][field] = "2" * 64
+            with self.assertRaises(ValueError):
+                verify_candidate_report(submission, forged)
+        self.subject["runtime_request_sha256"] = "1" * 64
+        self.assertEqual(self._consume()["result"], "BLOCKED")
+
+    def test_wrong_directory_rejected_before_node_proof(self):
+        with patch(
+            "scripts.acceptance.evidence.verify_candidate_acceptance_evidence._node_proof"
+        ) as node:
+            result = consume_candidate_pass(
+                self.f.root,
+                submission_id=self.f.submission_id,
+                candidate_directory=self.f.root / "other",
+            )
+        self.assertEqual(result["reason"], "release-candidate-mismatch", result)
+        node.assert_not_called()
 
     def test_stdout_tamper_blocks_even_when_chain_remains_intact(self):
         locator = f"tmp/quality/verification/{self.report['run_id']}/eng.release.candidate-runtime.stdout.log"

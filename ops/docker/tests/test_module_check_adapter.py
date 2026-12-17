@@ -51,7 +51,7 @@ class DockerGroupContractTest(unittest.TestCase):
         self.assertEqual(set(flat), py | node)
         self.assertEqual(len(flat), len(set(flat)))
         self.assertEqual(
-            {"surface": 3, "shell": 5, "local": 5, "node": 21},
+            {"surface": 3, "shell": 5, "local": 5, "node": 22},
             {k: len(v) for k, v in groups.items()},
         )
         adapter._preflight(self.root, self.declarations, groups)

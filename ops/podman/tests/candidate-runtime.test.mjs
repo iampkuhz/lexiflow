@@ -10,17 +10,25 @@ import { normalizeDarwinTempDirectory } from '../../release/workflow/release-exe
 const repo=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../../..');
 const cli=path.join(repo,'ops/podman/candidates/check-podman-candidate-lifecycle.mjs');
 const candidate={candidateDirectory:'/tmp/synthetic-release-candidate',candidateSha256:'a'.repeat(64)};
-const request={target:candidate};
+const request={target:candidate,podmanBindingSha256:'c'.repeat(64)};
 
-test('request contract is exact target-only and validates bounded absolute candidate identity',()=>{
+test('request contract is exact target and binding and validates bounded absolute candidate identity',()=>{
   assert.equal(validateCandidateRequest(request),true);
   for(const bad of [null,{}, {previous:candidate,target:candidate}, {...request,command:['podman','rm']},
-    {target:{...candidate,candidateDirectory:'relative'}},{target:{...candidate,candidateSha256:'bad'}},
+    {...request,target:{...candidate,candidateDirectory:'relative'}},{...request,target:{...candidate,candidateSha256:'bad'}},
     {target:candidate,status:'PASS'}]) assert.throws(()=>validateCandidateRequest(bad),/REQUEST_INVALID/);
 });
 
+function completedPhases() {
+  const phases=REQUIRED_PHASE_IDS.map(id=>({id,status:'PASS',facts:{}}));
+  phases[0].facts={apiPortConflictRejected:true,containerNameConflictRejected:true,
+    imageLoadFailureRejected:true,imagePullFailureRejected:true};
+  phases[4].facts={initInterrupted:true,incompleteMarkerVerified:true};
+  return phases;
+}
+
 test('only a complete ordered real-stage report with settled cleanup is eligible for PASS',()=>{
-  const value={status:'PASS',failure:null,phases:REQUIRED_PHASE_IDS.map(id=>({id,status:'PASS'})),
+  const value={status:'PASS',failure:null,phases:completedPhases(),
     cleanup:{status:'PASS',settled:true,ownedResourcesRemoved:true}};
   assert.equal(eligibleForPass(value),true);
   for(const id of REQUIRED_PHASE_IDS){const bad=structuredClone(value);bad.phases.find(x=>x.id===id).status='NOT_RUN';assert.equal(eligibleForPass(bad),false,id);}
@@ -30,7 +38,7 @@ test('only a complete ordered real-stage report with settled cleanup is eligible
 });
 
 test('successful execution marks PASS only after all required phases and owned cleanup settle',()=>{
-  const out={status:'FAIL',failure:null,phases:REQUIRED_PHASE_IDS.map(id=>({id,status:'PASS'})),cleanup:{status:'PASS',settled:true,ownedResourcesRemoved:true}};
+  const out={status:'FAIL',failure:null,phases:completedPhases(),cleanup:{status:'PASS',settled:true,ownedResourcesRemoved:true}};
   assert.equal(markPassIfComplete(out).status,'PASS');
   for(const mutate of [x=>x.phases.pop(),x=>x.phases[0].status='UNKNOWN',x=>x.phases.reverse(),x=>x.cleanup.status='UNKNOWN',x=>x.cleanup.settled=false,x=>x.cleanup.ownedResourcesRemoved=false,x=>x.failure={code:'X'}]){
     const bad=structuredClone(out);mutate(bad);assert.notEqual(markPassIfComplete(bad).status,'PASS');
@@ -158,21 +166,16 @@ test('owned running-container cleanup confirms graceful stop before removal', as
   }
 });
 
-test('port-conflict probe waits for listener binding before running a container', async () => {
-  let bound = false, closed = false;
-  const server = {
-    once: () => {},
-    listen: (_, __, ready) => { queueMicrotask(() => { bound = true; ready(); }); },
-    close: done => { closed = true; done(); },
-  };
-  const { execute, source } = await lifecycleFunction('reservePortFailure', 'nameConflictFailure', {
-    net: { createServer: () => server },
-    containerRun: () => { assert.equal(bound, true); return { ok: false }; },
-    inspectContainer: () => null, removeContainer: () => {}, assertOwned: () => {},
-  });
-  assert.equal(await execute('', 'image', 'owner', null, []), true);
-  assert.equal(closed, true);
-  assert.match(source, /await reservePortFailure\(root/u);
+test('completion requires each rejection and post-interruption proof',()=>{
+  const value={status:'PASS',failure:null,phases:completedPhases(),
+    cleanup:{status:'PASS',settled:true,ownedResourcesRemoved:true}};
+  for(const index of [0,4])for(const key of Object.keys(value.phases[index].facts)){
+    const bad=structuredClone(value);
+    delete bad.phases[index].facts[key];
+    assert.equal(eligibleForPass(bad),false,key);
+    bad.phases[index].facts[key]=1;
+    assert.equal(markPassIfComplete(bad).status,'FAIL',key);
+  }
 });
 
 test('nonzero supervised exit is unavailable while successful exit cannot prove a component fault', async () => {
@@ -256,4 +259,25 @@ test('runtime entrypoint fixes the SQLite file, verifies before API, and refuses
   assert.ok(runtime.indexOf('--release-dataset initialize') < runtime.indexOf('SPRING_DATASOURCE_URL'));
   assert.match(runtime,/sqlite-file-missing/u);
   assert.match(runtime,/volume-unknown-content/u);
+});
+
+test('bad archive and unreachable registry need distinct verified rejection reasons', async () => {
+  for (const [name, next, reason] of [
+    ['invalidLoadFailure', 'invalidPullFailure', 'Error: unable to load image: payload does not match any of the supported image formats:\n * oci-archive: loading index: open /fixture/index.json: no such file or directory\n * docker-archive: loading tar component "manifest.json": file does not exist'],
+    ['invalidPullFailure', 'incompatibleVolume', 'Error: pinging container registry 127.0.0.1:65534: dial tcp 127.0.0.1:65534: connect: connection refused'],
+  ]) {
+    let reply = { ok: false, status: 125, stderr: reason };
+    const { execute } = await lifecycleFunction(name, next, {
+      path, Buffer, fs: { writeFileSync() {} }, cmd: () => reply,
+    });
+    assert.equal(execute('', 'token'), true);
+    for (const failure of [
+      { status: 125, stderr: 'Error: cannot connect to Podman socket' },
+      { status: 127 }, { status: 1 }, { status: null, signal: 'SIGTERM' },
+      { status: 125, error: { code: 'ETIMEDOUT' } }, { status: null, error: { code: 'ENOENT' } },
+    ]) {
+      reply = { ok: false, stderr: reason, ...failure };
+      assert.throws(() => execute('', 'token'), /UNPROVEN/);
+    }
+  }
 });

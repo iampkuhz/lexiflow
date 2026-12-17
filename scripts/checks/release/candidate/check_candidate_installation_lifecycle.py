@@ -6,7 +6,7 @@ import hashlib
 import json
 import os
 import re
-import stat
+import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -15,7 +15,12 @@ from typing import Any, Mapping
 from scripts.checks.release.source import (
     check_synthetic_release_lifecycle as process_runtime,
 )
+from scripts.environment.configuration.verification_environment import (
+    MAX_REQUEST_BYTES,
+    read_candidate_request_bytes,
+)
 from scripts.verification.execution.check_runner import (
+    CANDIDATE_REQUEST_INPUT,
     CANDIDATE_RUNTIME_CHECK_IDS,
     decode_child_request,
     fingerprint_json,
@@ -28,7 +33,7 @@ from ops.release.integrity.candidate_runtime_result_contract import (
 )
 
 REQUEST_ENV = "LEXIFLOW_CANDIDATE_RUNTIME_REQUEST"
-MAX_REQUEST_BYTES = 16_384
+ENDPOINT_ENV = "LEXIFLOW_RELEASE_ARM64_DOCKER_HOST"
 ConsumerError = process_runtime.ConsumerError
 
 
@@ -55,43 +60,28 @@ def _read_request(environ: Mapping[str, str]) -> tuple[dict[str, Any], str]:
     locator = environ.get(REQUEST_ENV, "")
     if not locator:
         raise ConsumerError("BLOCKED", "candidate-runtime-request-unavailable")
-    file = Path(locator)
-    if not file.is_absolute() or any(ord(char) < 32 for char in locator):
-        raise ConsumerError("FAIL", "candidate-runtime-request-invalid")
     try:
-        for item in [*reversed(file.parents), file]:
-            if item.is_symlink():
-                raise ValueError
-        descriptor = os.open(file, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-        with os.fdopen(descriptor, "rb") as stream:
-            before = os.fstat(stream.fileno())
-            if not stat.S_ISREG(before.st_mode) or before.st_size > MAX_REQUEST_BYTES:
-                raise ValueError
-            raw = stream.read(MAX_REQUEST_BYTES + 1)
-            after = os.fstat(stream.fileno())
-            named = file.stat(follow_symlinks=False)
-        fields = ("st_dev", "st_ino", "st_size", "st_mtime_ns", "st_ctime_ns")
-        if len(raw) > MAX_REQUEST_BYTES or any(
-            getattr(before, key) != getattr(after, key)
-            or getattr(after, key) != getattr(named, key)
-            for key in fields
-        ):
-            raise ValueError
+        raw = read_candidate_request_bytes(locator)
     except (OSError, ValueError):
         raise ConsumerError("FAIL", "candidate-runtime-request-invalid") from None
     request = _json(raw)
-    if not isinstance(request, dict) or set(request) != {"target"}:
+    if (
+        not isinstance(request, dict)
+        or set(request) != {"target", "podmanBindingSha256"}
+        or not _sha(request["podmanBindingSha256"])
+        or len(raw) > MAX_REQUEST_BYTES
+    ):
         raise ConsumerError("FAIL", "candidate-runtime-request-invalid")
-    for value in request.values():
-        if (
-            not isinstance(value, dict)
-            or set(value) != {"candidateDirectory", "candidateSha256"}
-            or not isinstance(value["candidateDirectory"], str)
-            or not Path(value["candidateDirectory"]).is_absolute()
-            or any(ord(char) < 32 for char in value["candidateDirectory"])
-            or not _sha(value["candidateSha256"])
-        ):
-            raise ConsumerError("FAIL", "candidate-runtime-request-invalid")
+    value = request["target"]
+    if (
+        not isinstance(value, dict)
+        or set(value) != {"candidateDirectory", "candidateSha256"}
+        or not isinstance(value["candidateDirectory"], str)
+        or not Path(value["candidateDirectory"]).is_absolute()
+        or any(ord(char) < 32 for char in value["candidateDirectory"])
+        or not _sha(value["candidateSha256"])
+    ):
+        raise ConsumerError("FAIL", "candidate-runtime-request-invalid")
     return request, hashlib.sha256(raw).hexdigest()
 
 
@@ -129,12 +119,25 @@ def run_consumer(
     """只运行固定 Node 候选入口，结束前再次核对冻结输入和请求字节。"""
     _check_snapshot(root, envelope)
     request, request_sha = _read_request(environ)
-    # Node 自行读实际宿主、Podman machine 和候选；不传凭据、平台覆盖或任意环境。
+    frozen = [
+        row["sha256"]
+        for row in envelope["snapshot"]["files"]
+        if row["locator"] == CANDIDATE_REQUEST_INPUT
+    ]
+    if frozen != [request_sha]:
+        raise ConsumerError("FAIL", "candidate-runtime-request-drift")
+    if not environ.get(ENDPOINT_ENV):
+        raise ConsumerError("BLOCKED", "candidate-runtime-endpoint-unavailable")
+    # 只传已声明的私有端点。Node 每次调用都从原生 API 重验请求中的绑定。
     env = {
         key: environ[key]
-        for key in ("PATH", "LANG", "LC_ALL", "TMPDIR")
+        for key in ("PATH", "LANG", "LC_ALL", "TMPDIR", ENDPOINT_ENV)
         if key in environ
     }
+    # Node 只调用固定的 python3，必须与内核冻结的解释器为同一文件。
+    python = shutil.which("python3", path=env.get("PATH", ""))
+    if not python or not os.path.samefile(python, sys.executable):
+        raise ConsumerError("BLOCKED", "candidate-runtime-python-mismatch")
     env["HOME"] = str(Path.home())
     with tempfile.TemporaryFile() as stream:
         stream.write(json.dumps(request, separators=(",", ":")).encode())

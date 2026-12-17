@@ -453,3 +453,43 @@ def recheck(binding: Binding) -> PreflightResult:
     if fields["OSType"] != "linux" or fields["Architecture"] not in _ARCHITECTURES:
         return _result("FAIL", "daemon-platform-changed")
     return _result("PASS", "docker-readonly-recheck-succeeded", binding)
+
+
+def _candidate_socket(endpoint: str) -> tuple[str, int, int, int]:
+    if not isinstance(endpoint, str) or not re.fullmatch(
+        r"unix:///[A-Za-z0-9_./-]+", endpoint
+    ):
+        raise ValueError("candidate-endpoint-invalid")
+    identity = _inspect_socket(endpoint)
+    if identity is None or endpoint != "unix://" + identity[0]:
+        raise ValueError("candidate-socket-invalid")
+    info = os.lstat(identity[0])
+    if (
+        not stat.S_ISSOCK(info.st_mode)
+        or info.st_uid != os.getuid()
+        or info.st_nlink != 1
+        or (info.st_dev, info.st_ino) != identity[1:]
+    ):
+        raise ValueError("candidate-socket-invalid")
+    return (*identity, info.st_ctime_ns)
+
+
+def candidate_podman_binding(endpoint: str) -> str:
+    """只读核对发行专用套接字和原生 Podman 主机、映射及存储，返回不含路径的摘要。"""
+    before = _candidate_socket(endpoint)
+    engine, error = _engine_identity(endpoint)
+    if error or not engine or not engine.startswith("podman:"):
+        raise ValueError("candidate-podman-unverified")
+    if before != _candidate_socket(endpoint):
+        raise ValueError("candidate-socket-changed")
+    facts = ["lexiflow.candidate-podman.v1", *before, engine]
+    return hashlib.sha256(json.dumps(facts, separators=(",", ":")).encode()).hexdigest()
+
+
+if __name__ == "__main__":
+    try:
+        print(
+            candidate_podman_binding(os.environ["LEXIFLOW_RELEASE_ARM64_DOCKER_HOST"])
+        )
+    except (KeyError, OSError, ValueError):
+        raise SystemExit(1) from None

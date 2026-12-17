@@ -109,7 +109,15 @@ class TestReleaseSubject(unittest.TestCase):
             self.root
             / "tmp/quality/release-workflow/1.2.3/candidate-runtime-request.json"
         )
-        self.runtime = {"target": self.target}
+        self.runtime = {"target": self.target, "podmanBindingSha256": "e" * 64}
+        self.enterContext(patch.dict(os.environ, {
+            "LEXIFLOW_RELEASE_ARM64_DOCKER_HOST": self.request["endpoint"],
+            "LEXIFLOW_CANDIDATE_RUNTIME_REQUEST": str(self.runtime_file.resolve()),
+        }))
+        self.probe = self.enterContext(patch(
+            "scripts.acceptance.task_definition.release_subject.candidate_podman_binding",
+            return_value="e" * 64,
+        ))
         self._write_json(self.runtime_file, self.runtime)
         self.handoff = {
             "schemaVersion": 2,
@@ -180,7 +188,7 @@ class TestReleaseSubject(unittest.TestCase):
         marker_path = self.candidates / "target/candidate.json"
         self._write_json(marker_path, {"buildIdentity": identity})
         self.target["candidateSha256"] = self._sha(marker_path.read_bytes())
-        self.runtime = {"target": self.target}
+        self.runtime = {"target": self.target, "podmanBindingSha256": "e" * 64}
         self._write_json(self.runtime_file, self.runtime)
         self.handoff.update(
             {
@@ -202,6 +210,22 @@ class TestReleaseSubject(unittest.TestCase):
         self._git("tag", "v1.2.3")
         verify_release_subject(self.root, subject)
         self.assertEqual(read_release_subject(self.root), subject)
+
+    def test_old_or_rebound_runtime_cannot_be_adopted(self):
+        subject = read_release_subject(self.root)
+        for key in ("LEXIFLOW_RELEASE_ARM64_DOCKER_HOST", "LEXIFLOW_CANDIDATE_RUNTIME_REQUEST"):
+            for value in ("", "unix:///different.sock"):
+                with patch.dict(os.environ, {key: value}), self.assertRaises(RecordError):
+                    verify_release_subject(self.root, subject)
+        self.probe.return_value = "f" * 64
+        with self.assertRaises(RecordError):
+            verify_release_subject(self.root, subject)
+        self.probe.return_value = "e" * 64
+        self._write_json(self.runtime_file, {"target": self.target})
+        self.handoff["runtimeRequestSha256"] = self._sha(self.runtime_file.read_bytes())
+        self._write_json(self.handoff_file, self.handoff)
+        with self.assertRaises(RecordError):
+            read_release_subject(self.root)
 
     def test_unintegrated_candidate_is_rejected_even_if_tagged(self):
         self._git("tag", "v1.2.3")
@@ -552,7 +576,7 @@ class TestReleaseSubject(unittest.TestCase):
         self._write_json(target_marker, {"buildIdentity": identity})
         self.target["candidateSha256"] = self._sha(target_marker.read_bytes())
         self._write_json(self.request_file, self.request)
-        self.runtime = {"target": self.target}
+        self.runtime = {"target": self.target, "podmanBindingSha256": "e" * 64}
         self._write_json(self.runtime_file, self.runtime)
         self.handoff.update(
             {

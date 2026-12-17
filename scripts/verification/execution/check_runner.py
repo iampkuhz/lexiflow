@@ -28,6 +28,7 @@ RELEASE_RUNTIME_CHILD_COMMAND = (
     "-m",
     "scripts.checks.release.source.check_synthetic_release_lifecycle",
 )
+CANDIDATE_REQUEST_INPUT = "@candidate-runtime-request"
 CANDIDATE_RUNTIME_CHECK_IDS = frozenset({"eng.release.candidate-runtime"})
 CANDIDATE_RUNTIME_CHILD_COMMAND = (
     "python3",
@@ -219,6 +220,26 @@ def decode_child_request(
 def snapshot_check_inputs(root: Path, check: dict[str, Any]) -> dict[str, Any]:
     """对实际声明的输入文件和完整不可变 Check 配置取哈希。"""
     files, missing = snapshot_inputs(root, check)
+    if check.get("check_id") in CANDIDATE_RUNTIME_CHECK_IDS and (
+        locator := os.environ.get("LEXIFLOW_CANDIDATE_RUNTIME_REQUEST")
+    ):
+        from scripts.environment.configuration.verification_environment import (
+            read_candidate_request_bytes,
+        )
+
+        try:
+            raw = read_candidate_request_bytes(locator)
+        except (OSError, ValueError):
+            missing.append(CANDIDATE_REQUEST_INPUT)
+        else:
+            files.append(
+                {
+                    "locator": CANDIDATE_REQUEST_INPUT,
+                    "sha256": sha256_bytes(raw),
+                    "size_bytes": len(raw),
+                    "executable": False,
+                }
+            )
     inventory = None
     if check.get("check_id") == "eng.repository.planning":
         from scripts.checks.repository.catalog.task_catalog_rules import (

@@ -122,6 +122,7 @@ function boundaries(f, overrides = {}) {
   return { calls, candidateDirectory, options: { root: f.root, platform: 'darwin', arch: 'arm64',
     sourceChecker: () => targetIdentity, identityReader: () => targetIdentity, ledgerTrackedCheck: () => {},
     endpointChecker: async () => {},
+    testOnlyPodmanBindingResolver: () => 'b'.repeat(64),
     baseImageLoader: async () => [{ platform: 'linux/amd64' }, { platform: 'linux/arm64',
       javaRuntime: { reference: `registry.example/java@${armJavaId}`, imageId: armJavaId },
  }],
@@ -367,7 +368,8 @@ test('real staging bytes and exact builder/assembler contracts precede private h
   const pythonBinding = JSON.parse(execFileSync('python3', [helperPath, '--json'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }));
   assert.deepEqual(handoff.hostBinding, pythonBinding, 'Node must use the same Python identity implementation');
   const runtime = JSON.parse(await readFile(path.join(quality, 'candidate-runtime-request.json')));
-  assert.deepEqual(runtime, { target: handoff.target });
+  assert.deepEqual(runtime, { target: handoff.target, podmanBindingSha256: 'b'.repeat(64) });
+  assert.equal(handoff.runtimeRequestSha256, sha(await readFile(path.join(quality, 'candidate-runtime-request.json'))));
   assert.equal(handoff.requestSha256, sha(await readFile(f.request)));
   assert.equal((await lstat(path.join(quality, 'handoff.json'))).mode & 0o777, 0o600);
   const cmds = b.calls.filter(call => call[0] === 'command');
@@ -892,5 +894,16 @@ test('private readers and controlled release caches are not ambient forwarding i
     assert.notEqual(call[3].env.GRADLE_USER_HOME, call[3].env.LEXIFLOW_RELEASE_GRADLE_CACHE);
     assert.ok((await lstat(path.join(call[3].env.GRADLE_USER_HOME, 'caches/modules-2'))).isSymbolicLink());
     assert.ok((await lstat(path.join(call[3].env.GRADLE_USER_HOME, 'wrapper/dists'))).isSymbolicLink());
+  }
+});
+
+test('prepare refuses a new engine before building and before writing a handoff', async t => {
+  for (const driftAt of [2, 3]) {
+    const f = await fixture(t);
+    let reads = 0;
+    const b = boundaries(f, { testOnlyPodmanBindingResolver: () => (++reads < driftAt ? 'a' : 'b').repeat(64) });
+    assert.deepEqual(await prepareWorkflow(f.request, b.options), { status: 'BLOCKED', reason: 'PODMAN_BINDING_DRIFT' });
+    assert.equal(b.calls.some(([operation]) => operation === 'images'), driftAt === 3);
+    await assert.rejects(lstat(path.join(f.root, 'tmp/quality/release-workflow/1.2.3/handoff.json')), { code: 'ENOENT' });
   }
 });

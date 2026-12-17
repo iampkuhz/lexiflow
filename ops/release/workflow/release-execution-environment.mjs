@@ -105,7 +105,7 @@ function privateCapabilities(root, source, purpose) {
   const endpoint = requiredValue(source, 'LEXIFLOW_RELEASE_ARM64_DOCKER_HOST', 'RELEASE_ARM64_ENDPOINT_MISSING');
   const gradle = requiredValue(source, 'LEXIFLOW_RELEASE_GRADLE_CACHE', 'RELEASE_GRADLE_CACHE_MISSING');
   const npm = requiredValue(source, 'LEXIFLOW_RELEASE_NPM_CACHE', 'RELEASE_NPM_CACHE_MISSING');
-  if (!endpoint.startsWith('unix://')) fail('RELEASE_ARM64_ENDPOINT_INVALID');
+  if (source.LEXIFLOW_RELEASE_ARM64_DOCKER_HOST !== endpoint || !endpoint.startsWith('unix://')) fail('RELEASE_ARM64_ENDPOINT_INVALID');
   ownedPrivateDirectory(gradle, 'RELEASE_CACHE_INVALID');
   ownedPrivateDirectory(npm, 'RELEASE_CACHE_INVALID');
   for (const relative of ['caches/modules-2', 'wrapper/dists'])
@@ -224,4 +224,17 @@ export function resolveFormalInvocation(args, root) {
   if (args.length === 2 && args[0] === 'check' && typeof args[1] === 'string' && UUID.test(args[1]))
     return { command: 'python3', args: [...base, 'check', '--submission-id', args[1]], cwd: root };
   fail('FORMAL_ARGUMENTS_INVALID');
+}
+
+/** 用与正式验收相同的只读探测核实配置，子进程不继承凭据或默认连接。 */
+export function resolveCandidatePodmanBinding(root, env) {
+  const endpoint = env.LEXIFLOW_RELEASE_ARM64_DOCKER_HOST;
+  if (!endpoint) fail('RELEASE_ARM64_ENDPOINT_MISSING');
+  const result = spawnSync('python3', ['-B', '-m', 'ops.release.host_resources.release_docker_preflight'], {
+    cwd: root, timeout: 30_000, maxBuffer: 4096, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'],
+    env: { PATH: env.PATH, LEXIFLOW_RELEASE_ARM64_DOCKER_HOST: endpoint },
+  });
+  if (result.error || result.signal || result.status !== 0 || !/^[a-f0-9]{64}\n$/.test(result.stdout))
+    fail('PODMAN_BINDING_UNAVAILABLE');
+  return result.stdout.trim();
 }

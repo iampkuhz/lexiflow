@@ -552,6 +552,46 @@ elif "compose" in args:
         self.addCleanup(server.shutdown)
         return f"unix://{api_path}", version, info
 
+    def test_candidate_binding_checks_real_socket_and_native_store_across_languages(self):
+        endpoint, version, info = self._podman_http_server()
+        bind = preflight_module.candidate_podman_binding
+        original = bind(endpoint)
+        self.assertRegex(original, "^[a-f0-9]{64}$")
+        node = subprocess.run(
+            ["node", "--input-type=module", "-e", """
+import { resolveCandidatePodmanBinding } from './ops/release/workflow/release-execution-environment.mjs';
+console.log(resolveCandidatePodmanBinding(process.cwd(),process.env));
+"""],
+            cwd=Path(__file__).resolve().parents[2],
+            env={"PATH": os.environ["PATH"], "LEXIFLOW_RELEASE_ARM64_DOCKER_HOST": endpoint},
+            check=True, capture_output=True, text=True, timeout=35,
+        )
+        self.assertEqual(node.stdout, original + "\n")
+        self.assertEqual(node.stderr, "")
+        version["ID"] = "random-compat-id-two"
+        self.assertEqual(bind(endpoint), original)
+        for section, field, value in (
+            ("host", "hostname", "other-host"),
+            ("store", "graphRoot", "/other/storage"),
+            ("store", "volumePath", "/other/volumes"),
+            ("store", "runRoot", "/other/runtime"),
+        ):
+            with patch.dict(info[section], {field: value}):
+                self.assertNotEqual(bind(endpoint), original)
+        with patch.dict(version, {"Components": [{"Name": "Engine"}]}), self.assertRaises(ValueError):
+            bind(endpoint)
+        alias = self.root / "alias.sock"
+        alias.symlink_to(self.root / "podman-api.sock")
+        for invalid in ("", "tcp://localhost", endpoint + "?other", "unix://" + str(alias),
+                        endpoint.replace("/podman-api", "/./podman-api")):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                bind(invalid)
+        # 同路径、同名主机、相同存储响应，但 socket 已换，禁止复用原绑定。
+        (self.root / "podman-api.sock").unlink()
+        new, _, _ = self._podman_http_server()
+        self.assertEqual(new, endpoint)
+        self.assertNotEqual(bind(new), original)
+
     def test_podman_identity_ignores_compat_id_but_binds_stable_store_facts(
         self,
     ) -> None:
