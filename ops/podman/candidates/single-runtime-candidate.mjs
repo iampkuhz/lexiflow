@@ -49,6 +49,9 @@ export function validateCandidateRequest(value) { requestCheck(value); return tr
 export function eligibleForPass(output) {
   return output?.status==='PASS'&&Array.isArray(output.phases)&&output.phases.length===phaseIds.length
     &&phaseIds.every((id,index)=>output.phases[index]?.id===id&&output.phases[index]?.status==='PASS')
+    &&['apiPortConflictRejected','containerNameConflictRejected','imageLoadFailureRejected','imagePullFailureRejected']
+      .every(key=>output.phases[0].facts?.[key]===true)
+    &&output.phases[4].facts?.initInterrupted===true&&output.phases[4].facts?.incompleteMarkerVerified===true
     &&output.cleanup?.status==='PASS'&&output.cleanup?.settled===true&&output.cleanup?.ownedResourcesRemoved===true
     &&output.failure===null;
 }
@@ -70,7 +73,7 @@ function verifyRoute() {
   route=null;
   fail('PODMAN_BINDING_DRIFT',true);
 }
-function cmd(logDir,label,args,{timeout=60_000}={}) {
+function cmd(logDir,label,args,{timeout=60_000,expectedId}={}) {
   verifyRoute();
   // 破坏性故障注入及 exec 按刚核对过归属的完整 ID 定位。
   if(args[0]==='kill'||args[0]==='exec'){
@@ -79,6 +82,7 @@ function cmd(logDir,label,args,{timeout=60_000}={}) {
     assertOwned(container,route.token);
     const id=container.Id||container.ID;
     if(typeof id!=='string'||!/^[a-f0-9]{64}$/.test(id))fail('CONTAINER_ID_UNPROVEN');
+    if(expectedId!==undefined&&id!==expectedId)fail('CONTAINER_ID_CHANGED');
     args[index]=id;
   }
   if(args[0]==='run'){
@@ -136,7 +140,7 @@ function ensurePreferenceVolume(logDir,volume,token) {
   }
   return name;
 }
-function proveAutoVolume(logDir,container,volume,token) {
+function autoVolumeIdentity(logDir,container,volume,token) {
   const c=inspectContainer(logDir,container);assertOwned(c,token);
   const containerId=c.Id||c.ID;if(typeof containerId!=='string'||!/^[a-f0-9]{64}$/.test(containerId))fail('CONTAINER_ID_UNPROVEN');
   const prefName=`${volume}-preferences`;
@@ -148,6 +152,11 @@ function proveAutoVolume(logDir,container,volume,token) {
   const v=inspectVolume(logDir,volume);if(!v)fail('VOLUME_MISSING');
   const id=volumeIdentity(v),prior=volumeProofs.get(volume);
   if(!prior?.previousAbsent||(prior.identity&&JSON.stringify(id)!==JSON.stringify(prior.identity)))fail('VOLUME_IDENTITY_CHANGED');
+  return {containerId,identity:id};
+}
+function proveAutoVolume(logDir,container,volume,token) {
+  const {containerId,identity:id}=autoVolumeIdentity(logDir,container,volume,token);
+  const prior=volumeProofs.get(volume);
   const marker=markerHash(logDir,container);if(!marker)fail('VOLUME_MARKER_UNPROVEN');
   if(prior.markerHash&&prior.markerHash!==marker)fail('VOLUME_MARKER_CHANGED');
   volumeProofs.set(volume,{previousAbsent:true,containerId,identity:id,markerHash:marker});
@@ -263,26 +272,66 @@ async function observeUnhealthy(logDir,name,identity) {
     return h.ok?null:true;
   },5000);
 }
-async function reservePortFailure(logDir,image,token,volume,containers) {
-  const server=net.createServer();let active=false;
-  try {
-    await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(18082,'127.0.0.1',resolve);});active=true;
-    const name=`lf-${token}-port`;containers.push(name);
-    const result=containerRun(logDir,{name,volume,image,token});
-    if(result.ok) { const exited=inspectContainer(logDir,name);if(exited?.State?.Status==='running')fail('PORT_CONFLICT_NOT_REJECTED'); }
-    const c=inspectContainer(logDir,name);if(c)assertOwned(c,token);
-    removeContainer(logDir,name,token);
-  } catch(error) { if(!active)fail('API_PORT_CONFLICT_PROBE_FAILED'); throw error; }
-  finally { if(active)await new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve())); }
+function ownedContainerId(logDir,name,token,expectedId) {
+  const c=inspectContainer(logDir,name);
+  assertOwned(c,token);
+  if(!/^[a-f0-9]{64}$/.test(expectedId)||(c.Id||c.ID)!==expectedId)
+    fail('CONTAINER_ID_UNPROVEN');
+  return c;
+}
+function checkPortHolder(logDir,name,id,token) {
+  const holder=ownedContainerId(logDir,name,token,id);
+  if(holder.State?.Status!=='running')fail('PORT_HOLDER_NOT_RUNNING');
+  const binding=cmd(logDir,'port-binding',['port',id,'8080/tcp']);
+  if(!binding.ok||binding.stdout.trim()!=='127.0.0.1:18082')fail('PORT_BINDING_UNPROVEN');
+}
+function isPortConflict(result) {
+  const message=/^Error: (?:(?:unable|failed) to start container "[a-f0-9]{64}": )?([\s\S]+)$/.exec(result.stderr.trim())?.[1];
+  if(result.status!==125||!message)return false;
+  // 远程引擎可能由 rootlessport、Podman 自身或 pasta 报告绑定失败。
+  return /^(?:rootlessport |cannot listen on the TCP port: )?listen tcp4? 127\.0\.0\.1:18082: bind: address already in use$/.test(message)
+    || /^pasta failed with exit code 1:\s*Failed to bind port 18082 \(Address already in use\) for option '-t 127\.0\.0\.1\/18082-18082:8080-8080'(?:, exiting)?$/.test(message);
+}
+function reservePortFailure(logDir,image,token,containers) {
+  // macOS 的监听器不能证明远程 VM 已占用同一端口。在目标引擎建立并复查映射。
+  const holder=`lf-${token}-holder`,name=`lf-${token}-port`;
+  const run=container=>cmd(logDir,'port-probe',[
+    'run','--image-volume=ignore','-d','--name',container,'--label',`${ownerLabel}=${token}`,
+    '--publish','127.0.0.1:18082:8080','--entrypoint','/bin/bash',image,'-c','exec sleep 300',
+  ]);
+  containerAbsent(logDir,holder);
+  containers.push(holder);
+  const bound=run(holder);
+  if(!bound.ok)fail('PORT_HOLDER_START_FAILED');
+  const id=bound.stdout.trim();
+  checkPortHolder(logDir,holder,id,token);
+  containerAbsent(logDir,name);
+  containers.push(name);
+  if(!isPortConflict(run(name)))fail('PORT_CONFLICT_UNPROVEN');
+  checkPortHolder(logDir,holder,id,token);
+  const rejected=inspectContainer(logDir,name);
+  if(rejected){
+    assertOwned(rejected,token);
+    if(!['configured','created','exited'].includes(rejected.State?.Status))fail('PORT_CONFLICT_NOT_REJECTED');
+  }
   return true;
 }
 function nameConflictFailure(logDir,name,image,token,containerNames) {
+  containerAbsent(logDir,name);
   containerNames.push(name);
-  const created=cmd(logDir,'collision-create',['create','--image-volume=ignore','--name',name,'--label',`${ownerLabel}=${token}`,image]);
+  const args=['--image-volume=ignore','--name',name,'--label',`${ownerLabel}=${token}`,image];
+  const created=cmd(logDir,'collision-create',['create',...args]);
   if(!created.ok)fail('COLLISION_CREATE_FAILED');
-  const result=cmd(logDir,'collision-run',['run','--image-volume=ignore','--name',name,'--label',`${ownerLabel}=${token}`,image],{allowFailure:true});
-  if(result.ok)fail('CONTAINER_NAME_CONFLICT_NOT_REJECTED');
-  const c=inspectContainer(logDir,name);assertOwned(c,token);return true;
+  const id=created.stdout.trim();
+  const before=ownedContainerId(logDir,name,token,id);
+  if(!['configured','created'].includes(before.State?.Status))fail('COLLISION_CREATE_UNPROVEN');
+  const result=cmd(logDir,'collision-run',['run',...args]);
+  const reason=/^Error: (?:(?:error )?creating container storage: )?the container name "([^"]+)" is already in use by ("?)([a-f0-9]{64})\2\.(?: You have to remove that container to be able to reuse that name[^\r\n]*)?$/.exec(result.stderr.trim());
+  if(result.status!==125||!reason||reason[1]!==name||reason[3]!==id)
+    fail('CONTAINER_NAME_CONFLICT_UNPROVEN');
+  if(ownedContainerId(logDir,name,token,id).State?.Status!==before.State.Status)
+    fail('COLLISION_CONTAINER_CHANGED');
+  return true;
 }
 function invalidLoadFailure(logDir,root) {
   // 两个全零块构成空 tar，明确缺少镜像清单，避免客户端在请求前就因非 tar 输入退出。
@@ -385,6 +434,47 @@ async function faultSqliteDatabase(logDir,image,token,container,volume,container
   if(finalProof.markerHash!==readyProof.markerHash)fail('SQLITE_RESTORED_DB_OTHER_DATA_CHANGED');
   removeContainer(logDir,badName,token);return {databaseFaultObserved:true,corruptDbRejected:true,dbBytesPreserved:true,backupRestored:true,otherOwnedDataPreserved:true};
 }
+// 初始化与就绪标记由镜像写入同一份资料身份。只接受前一正常卷已经验证的摘要。
+const incompleteMarker = `set -eu
+cd /var/lib/lexiflow
+for ready in .lexiflow-ready .lexiflow-ready.pending; do
+  if [ -e "$ready" ] || [ -L "$ready" ]; then exit 42; fi
+done
+test -f .lexiflow-initializing && test ! -L .lexiflow-initializing && test -s .lexiflow-initializing || exit 43
+sha256sum .lexiflow-initializing`;
+
+async function interruptInitialization(root,name,volume,image,token,expectedMarker) {
+  containerAbsent(root,name);
+  const start=containerRun(root,{name,volume,image,token});
+  if(!start.ok)fail('INTERRUPT_INIT_START_FAILED');
+  const id=start.stdout.trim();
+  const mounted=autoVolumeIdentity(root,name,volume,token);
+  if(mounted.containerId!==id)fail('INTERRUPTED_CONTAINER_CHANGED');
+  const matches=result=>result.ok&&result.stdout.trimEnd()===expectedMarker+'  .lexiflow-initializing';
+  const observed=await waitUntil(()=>{
+    const result=cmd(root,'init-marker',['exec',name,'/bin/bash','-c',incompleteMarker],{expectedId:id});
+    if(result.status===43)return null;
+    if(!matches(result))fail('INITIALIZATION_INTERRUPTION_UNOBSERVED');
+    return true;
+  },60_000);
+  if(!observed)fail('INITIALIZATION_INTERRUPTION_UNOBSERVED');
+  volumeProofs.set(volume,{...mounted,previousAbsent:true,markerHash:expectedMarker});
+  const kill=cmd(root,'interrupt-init',['kill','--signal','KILL',name],{expectedId:id});
+  if(!kill.ok)fail('INITIALIZATION_INTERRUPT_FAILED');
+  const stopped=await observeWait(root,name);
+  assertOwned(stopped,token);
+  if((stopped.Id||stopped.ID)!==id||stopped.State.ExitCode!==137)fail('INITIALIZATION_INTERRUPT_NOT_RECORDED');
+
+  // kill 与首次观察之间可能已经完成。退出后只读原卷，禁止重试覆盖本次证据。
+  const probe=cmd(root,'interrupted-volume',[
+    'run','--rm','--read-only','--network=none','--image-volume=ignore','--label',`${ownerLabel}=${token}`,
+    '--volume',`${volume}:/var/lib/lexiflow:ro`,'--entrypoint','/bin/bash',image,'-c',incompleteMarker,
+  ],{timeout:30_000});
+  if(!matches(probe))fail('INITIALIZATION_INTERRUPTION_UNPROVEN');
+  removeContainer(root,name,token);
+  const retained=inspectVolume(root,volume);
+  if(!retained||JSON.stringify(volumeIdentity(retained))!==JSON.stringify(mounted.identity))fail('INTERRUPTED_VOLUME_CHANGED');
+}
 async function runInner(request) {
   const out=report(), token=crypto.randomBytes(16).toString('hex'), containers=[], volumes=[], loaded=[];
   volumeProofs.clear();preferenceVolumes.clear();route=null;podmanTempDirectory=null;podmanHome=null;
@@ -414,7 +504,7 @@ async function runInner(request) {
     const invalidPull=invalidPullFailure(root,token);
     const collisionName=`lf-${token}-collision`;
     const nameConflict=nameConflictFailure(root,collisionName,image,token,containers);
-    const portConflict=await reservePortFailure(root,image,token,null,containers);
+    const portConflict=reservePortFailure(root,image,token,containers);
     // Collision probe resources are ours and must settle before lifecycle stages.
     for(const n of [...containers])removeContainer(root,n,token);containers.length=0;
     setPhase(out,'preflight','PASS',{sourceClean:true,hostDarwinArm64:true,candidateBytesVerified:true,apiPortFree:true,containerNameFree:true,imageLoadVerified:true,containerNameConflictRejected:nameConflict,imageLoadFailureRejected:invalidLoad,imagePullFailureRejected:invalidPull,apiPortConflictRejected:portConflict});
@@ -437,25 +527,12 @@ async function runInner(request) {
     removeContainer(root,c1,token);containers.splice(containers.indexOf(c1),1);removeVolume(root,v1,token);volumes.splice(volumes.indexOf(v1),1);
     const ci=names(),vi=volume(`${ci}-data`);volumeAbsent(root,vi);containers.push(ci);
     setPhase(out,'interrupted-init-retry','RUNNING');
-    containerAbsent(root,ci);const start=containerRun(root,{name:ci,volume:vi,image,token});if(!start.ok)fail('INTERRUPT_INIT_START_FAILED');
-    const observed=await waitUntil(()=>{const c=inspectContainer(root,ci);if(c?.State?.Status==='exited')return {container:c,marker:false};const m=cmd(root,'init-marker',['exec',ci,'/bin/bash','-c','test -f /var/lib/lexiflow/.lexiflow-initializing && test ! -f /var/lib/lexiflow/.lexiflow-ready'],{allowFailure:true});return m.ok?{container:c,marker:true}:null;},60_000);
-    if(!observed||!observed.marker)fail('INITIALIZATION_INTERRUPTION_UNOBSERVED');
-    assertOwned(observed.container,token);
-    if(!observed.container.Mounts?.some(m=>m.Type==='volume'&&m.Name===vi&&m.Destination==='/var/lib/lexiflow'&&m.RW===true))
-      fail('VOLUME_MOUNT_UNPROVEN');
-    const interruptedVolume=volumeIdentity(inspectVolume(root,vi));
-    volumeProofs.get(vi).identity=interruptedVolume;
-    const kill=cmd(root,'interrupt-init',['kill','--signal','KILL',ci],{allowFailure:true});if(!kill.ok)fail('INITIALIZATION_INTERRUPT_FAILED');
-    const interrupted=await observeWait(root,ci);if(!interrupted||interrupted.State.ExitCode===0)fail('INITIALIZATION_INTERRUPT_NOT_RECORDED');
-    removeContainer(root,ci,token);containers.splice(containers.indexOf(ci),1);
+    await interruptInitialization(root,ci,vi,image,token,marker1);
     containerAbsent(root,ci);
-    const retained=inspectVolume(root,vi);
-    if(!retained||JSON.stringify(volumeIdentity(retained))!==JSON.stringify(interruptedVolume))fail('INTERRUPTED_VOLUME_CHANGED');
-    containers.push(ci);
     const retry=containerRun(root,{name:ci,volume:vi,image,token});if(!retry.ok)fail('INITIALIZATION_RETRY_START_FAILED');
     const retried=await awaitReady(root,ci,proof.buildIdentity,dataset);if(!retried||!validRuntimeState(retried,proof.buildIdentity,dataset))fail('INITIALIZATION_RETRY_NOT_READY');
     proveAutoVolume(root,ci,vi,token);
-    setPhase(out,'interrupted-init-retry','PASS',{...runtimeFacts(retried,dataset),initInterrupted:true,firstRunNonzero:true,volumeRetained:true,retryReady:true,retryDatasetIdentity:true});
+    setPhase(out,'interrupted-init-retry','PASS',{...runtimeFacts(retried,dataset),initInterrupted:true,incompleteMarkerVerified:true,firstRunNonzero:true,volumeRetained:true,retryReady:true,retryDatasetIdentity:true});
     removeContainer(root,ci,token);containers.splice(containers.indexOf(ci),1);removeVolume(root,vi,token);volumes.splice(volumes.indexOf(vi),1);
     const badName=names(),badVol=volume(`${badName}-data`);containers.push(badName);
     setPhase(out,'incompatible-volume-refusal','RUNNING');await incompatibleVolume(root,badName,image,badVol,token,proof.buildIdentity,containers);

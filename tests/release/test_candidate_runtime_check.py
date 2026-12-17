@@ -304,6 +304,45 @@ class CandidateRuntimeCheckTests(unittest.TestCase):
                 self.request,
             )
 
+    def test_consumer_requires_each_negative_probe_even_when_all_phases_pass(self):
+        keys = (
+            "apiPortConflictRejected",
+            "containerNameConflictRejected",
+            "imageLoadFailureRejected",
+            "imagePullFailureRejected",
+        )
+        complete = result(self.request)
+        complete["phases"][0]["facts"].update(dict.fromkeys(keys, True))
+
+        def consume(value):
+            with (
+                patch(
+                    "scripts.verification.planning.check_definitions.load_declarations",
+                    return_value={"checks": [self.declared]},
+                ),
+                patch.object(
+                    check.process_runtime,
+                    "_run_bounded",
+                    return_value=(json.dumps(value).encode(), b""),
+                ),
+            ):
+                return check.run_consumer(self.root, self.envelope, self.env)
+
+        self.assertEqual(consume(complete)["status"], "PASS")
+        for fields in [(key,) for key in keys] + [keys]:
+            for replacement in (None, False, 1):
+                bad = copy.deepcopy(complete)
+                facts = bad["phases"][0]["facts"]
+                for field in fields:
+                    if replacement is None:
+                        del facts[field]
+                    else:
+                        facts[field] = replacement
+                with self.subTest(fields=fields, replacement=replacement):
+                    with self.assertRaises(check.ConsumerError) as raised:
+                        consume(bad)
+                    self.assertEqual(raised.exception.reason, "candidate-runtime-facts-invalid")
+
     def test_shared_contract_rejects_every_missing_fact_and_identity(self):
         good = result(self.request)
         validate_runtime_result(good)

@@ -141,6 +141,8 @@ PYTHON
 
 保持上面的环境直到消费候选。送验、验证、审查、裁决和消费均重新核对绑定。只有运行检查会在该引擎上执行安装与回收。验证席确认 `eng.release.candidate-runtime` 的 `request_sha256` 等于交接中的 `runtimeRequestSha256`，候选摘要一致，所有阶段通过且 `cleanup.settled` 和 `cleanup.ownedResourcesRemoved` 都为真。
 
+**核对拒绝原因和中断现场。** `preflight` 中的端口冲突、容器重名、坏归档载入和不可达仓库拉取必须分别得到预期拒绝。端口由检查在隔离引擎上临时占用，勿在宿主机手工占用。若远程命令失败但原因不明，停止验收。`interrupted-init-retry` 的 `incompleteMarkerVerified` 必须为真。检查会在容器终止后、重试前只读核对原卷。此时已有就绪标记、正在提交就绪标记或无法证明初始化未完成时，均不得认定中断恢复成功。
+
 在同一 Mac、同一 OS 用户、同一稳定 checkout 中，由具有真实原生身份的独立 agent 执行；聊天启动目录不代替目标仓库根。原生任务不是 Actions job，不会自动继承 Environment secret：在验收宿主私有环境中安全配置同一隔离资源对应的 `LEXIFLOW_REDIS_TEST_ENDPOINT`、`LEXIFLOW_RELEASE_ARM64_DOCKER_HOST`、`LEXIFLOW_JAVA_HOME`、`LEXIFLOW_RELEASE_NODE_BIN` 及受要求的构建缓存，不在提示词或日志中粘贴 secret。下列 `formal` 入口从固定版本目录 `tmp/quality/release-workflow/<softwareVersion>/` 中的 handoff 旁派生 `candidate-runtime-request.json`，并与晋升共用受控环境；不要用临时 shell PATH 或不一致的私有配置执行这条发行链。执行身份与目标分开校验：同一聊天可明确访问多个 checkout，但切换路径不产生独立身份，不能由实现者依次自签。先确认 Catalog 中正式发行 Task 的必需检查与依赖已齐；干净提交通过固定 handoff 送验，不要求 PASS 开发报告，也不为此添加开发差异：
 
 ```sh

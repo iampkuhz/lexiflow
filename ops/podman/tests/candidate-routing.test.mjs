@@ -15,7 +15,8 @@ const endpointKey = 'LEXIFLOW_RELEASE_ARM64_DOCKER_HOST';
 const endpoint = 'unix:///synthetic/isolated.sock';
 const digest = 'b'.repeat(64);
 const image = 'sha256:' + 'c'.repeat(64);
-const identity = { dirty: false, softwareVersion: '1.2.3', sourceCommit: '1'.repeat(40),
+const identity = { schemaVersion: 1, baseVersion: '1.2.3', chromeVersion: '1.2.3.1', channel: 'release',
+  dirty: false, softwareVersion: '1.2.3', sourceCommit: '1'.repeat(40),
   buildId: '2'.repeat(64), sourceSha256: '3'.repeat(64) };
 const dataset = { releaseId: 'a', preparationId: 'b', ruleId: 'r', sqlVersion: 'v1', sha256: '4'.repeat(64) };
 const proof = { buildIdentity: identity, candidateSha256: target.candidateSha256, manifestSha256: '5'.repeat(64),
@@ -83,7 +84,7 @@ async function fixture(t) {
   const isolated = { images: [], containers: new Map(), volumes: new Map([['foreign', {Name:'foreign'}]]) };
   const initial = structuredClone({ daily, isolated });
   const calls = [];
-  const state = { digest, mode: '', nextId: 0, corrupt: false };
+  const state = { digest, mode: '', nextId: 0, corrupt: false, events: [] };
   t.after(() => {
     keys.forEach((key,i) => { if(previous[i]===undefined) delete process.env[key]; else process.env[key]=previous[i]; });
     Object.defineProperties(process, { platform: props[0], arch: props[1] });
@@ -129,6 +130,7 @@ function podman({images,containers,volumes}, state, args) {
   const labels = () => Object.fromEntries([flag('--label').split('=')]);
   const volume = (Name,Labels) => ({Name,Labels,Driver:'local',Mountpoint:'/data/'+Name,CreatedAt:'now'});
   const hash = char => ok(char.repeat(64)+'  /data\n');
+  const initHash = char => ok(char.repeat(64)+'  .lexiflow-initializing\n');
   const exit = c => { c.State={Status:'exited',ExitCode:1}; return ok(); };
   if(op==='ps')return ok([...containers.values()]);
   if(op==='image'&&sub==='exists')return images.includes(last)?ok():absent;
@@ -152,9 +154,22 @@ function podman({images,containers,volumes}, state, args) {
   }
   if(op==='container'&&sub==='exists')return containers.has(last)?ok():absent;
   if(op==='inspect')return ok([containers.get(last)]);
+  if(op==='port'){
+    const holder=byId(sub);
+    if(!holder?.Published || holder.State.Status!=='running' || last!=='8080/tcp')return absent;
+    return ok(state.mode==='wrong-binding'?'127.0.0.1:18081\n':'127.0.0.1:18082\n');
+  }
   if(op==='logs')return ok('lexiflow-runtime: volume-unknown-content\n');
   if(op==='run'&&args.includes('--rm')){
     const v=volumes.get(flag('--volume').split(':')[0]);
+    if(last.includes('.lexiflow-initializing')){
+      assert.ok(args.includes('--read-only'));
+      assert.ok(flag('--volume').endsWith(':/var/lib/lexiflow:ro'));
+      assert.equal(v,state.observedVolume);
+      state.events.push('read:'+v.marker);
+      if(v.marker!=='initializing')return absent;
+      return initHash(state.mode==='changed-marker'?'f':'a');
+    }
     if(last.includes('printf foreign'))v.foreign=true;
     if(last.includes('LEXIFLOW-CORRUPT-DB'))state.corrupt=true;
     if(last.includes('mv -f'))state.corrupt=false;
@@ -162,24 +177,71 @@ function podman({images,containers,volumes}, state, args) {
   }
   if(op==='run'||op==='create'){
     const name=flag('--name');
-    if(containers.has(name)||name.endsWith('-port'))return refusal('collision');
+    if(containers.has(name)){
+      const owner=containers.get(name);
+      state.events.push('collision');
+      const other=state.mode==='wrong-name'?'unrelated':name;
+      const id=state.mode==='wrong-id'?'f'.repeat(64):owner.Id;
+      if(state.mode==='collision')return refusal('Error: remote service unavailable');
+      if(state.mode==='collision-ok')return ok();
+      if(state.mode==='quoted-id')return refusal(`Error: error creating container storage: the container name "${name}" is already in use by "${id}".`);
+      return refusal(`Error: creating container storage: the container name "${other}" is already in use by ${id}. You have to remove that container to be able to reuse that name: that name is already in use, or use --replace to instruct Podman to do so.`);
+    }
+    const published=args.includes('127.0.0.1:18082:8080');
+    if(name.endsWith('-port')){
+      state.events.push('port');
+      if(state.mode==='port')return refusal('Error: remote service unavailable');
+      if(state.mode==='port-ok')return ok();
+      if(!published||![...containers.values()].some(c=>c.Published&&c.State.Status==='running'))
+        return refusal('Error: no target listener');
+      if(state.mode==='pasta')return refusal("Error: pasta failed with exit code 1:\nFailed to bind port 18082 (Address already in use) for option '-t 127.0.0.1/18082-18082:8080-8080'");
+      if(state.mode==='tcp4')return refusal('Error: cannot listen on the TCP port: listen tcp4 127.0.0.1:18082: bind: address already in use');
+      const port=state.mode==='wrong-port'?18081:18082;
+      const reason=`Error: rootlessport listen tcp 127.0.0.1:${port}: bind: address already in use`;
+      if(state.mode==='port-exit')return {status:1,stderr:reason};
+      if(state.mode==='mixed-error')return refusal('Error: remote service unavailable\n'+reason);
+      return refusal(reason);
+    }
+    if(name===state.interruptedName){
+      const retained=volumes.get(flag('--volume').split(':')[0]);
+      assert.equal(retained,state.observedVolume);
+      state.events.push('retry:'+retained.marker);
+    }
     const mounts=args.flatMap((v,i)=>{
       if(v!=='--volume')return [];
       const [Name,Destination]=args[i+1].split(':');
       if(!volumes.has(Name))volumes.set(Name,volume(Name,{}));
       return [{Name,Destination,Type:'volume',RW:true}];
     });
-    const c={Id:String(++state.nextId).padStart(64,'0'),Image:image,Labels:labels(),Mounts:mounts,
+    const c={Id:String(++state.nextId).padStart(64,'0'),Image:image,Labels:labels(),Mounts:mounts,Published:published,
       State:{Status:op==='create'?'created':'running'}};
     containers.set(name,c);
     if(state.mode==='foreign')c.Labels={};
     if(volumes.get(mounts[0]?.Name)?.foreign||state.corrupt)exit(c);
     return ok(c.Id);
   }
+  if(op==='exec'&&last.includes('.lexiflow-initializing')){
+    const c=byId(sub);
+    state.observedVolume=volumes.get(c.Mounts[0].Name);
+    state.observedVolume.marker='initializing';
+    state.interruptedName=[...containers].find(([,v])=>v===c)[0];
+    state.events.push('observe:initializing');
+    return initHash('a');
+  }
   if(op==='exec')return last.includes('kill -KILL')?exit(containers.get(sub)??byId(sub)):hash('a');
   if(op==='stop'||op==='kill'){
     const c=byId(last);
-    if(op==='kill'&&state.mode==='replaced-volume')volumes.get(c.Mounts[0].Name).CreatedAt='replacement';
+    if(op==='kill'){
+      const v=volumes.get(c.Mounts[0].Name);
+      assert.equal(v,state.observedVolume);
+      if(state.mode==='replaced-volume')v.CreatedAt='replacement';
+      if(state.mode==='late-kill')v.marker='ready';
+      if(state.mode==='pending')v.marker='ready.pending';
+      if(state.mode==='lost-marker')delete v.marker;
+      state.events.push('kill:'+v.marker);
+      c.State={Status:'exited',ExitCode:state.mode==='wrong-exit'?1:137};
+      return ok();
+    }
     return exit(c);
   }
   if(op==='rm'){for(const [name,c] of containers)if(c.Id===last)containers.delete(name);return ok();}
@@ -193,11 +255,48 @@ test('two engines: full lifecycle interrupts init, retries, cleans and repeats o
     assert.equal(out.status,'PASS',JSON.stringify(out.failure));
     assert.equal(out.cleanup.settled,true);
     assert.deepEqual(f.isolated,f.initial);
+    assert.deepEqual(f.state.events.splice(0),['collision','port','observe:initializing',
+      'kill:initializing','read:initializing','retry:initializing']);
     for(const command of ['pull','kill','rmi'])assert.equal(f.calls.filter(c=>c.args[0]===command).length,attempt);
     assert.equal(f.calls.filter(c=>c.args[0]==='load').length,2*attempt);
     assert.ok(!JSON.stringify(out).includes(endpoint));
   }
 });
+
+for(const mode of ['collision','wrong-name','wrong-id','collision-ok','port','port-ok','wrong-port',
+  'wrong-binding','port-exit','mixed-error'])test('conflict needs the reserved target: '+mode,async t=>{
+  const f=await fixture(t);
+  f.state.mode=mode;
+  const out=await f.run();
+  assert.equal(out.status,'FAIL',JSON.stringify(out.failure));
+  assert.notEqual(out.phases[0].status,'PASS');
+  assert.deepEqual(f.state.events, ['collision','wrong-name','wrong-id','collision-ok'].includes(mode)
+    || mode==='wrong-binding'?['collision']:['collision','port']);
+  assert.equal(out.cleanup.settled,true);
+  assert.deepEqual(f.isolated,f.initial);
+});
+
+for(const mode of ['pasta','tcp4','quoted-id'])test('remote conflict diagnostic: '+mode,async t=>{
+  const f=await fixture(t);
+  f.state.mode=mode;
+  const out=await f.run();
+  assert.equal(out.status,'PASS',JSON.stringify(out.failure));
+  assert.deepEqual(f.isolated,f.initial);
+});
+
+for(const mode of ['late-kill','lost-marker','pending','changed-marker','wrong-exit'])
+  test('interruption must still be provable before retry: '+mode,async t=>{
+    const f=await fixture(t);
+    f.state.mode=mode;
+    const out=await f.run();
+    assert.equal(out.status,'FAIL',JSON.stringify(out.failure));
+    assert.notEqual(out.phases[4].facts.initInterrupted,true);
+    assert.ok(f.state.events.includes('observe:initializing'));
+    assert.ok(f.state.events.some(e=>e.startsWith('kill:')));
+    assert.ok(!f.state.events.some(e=>e.startsWith('retry:')));
+    assert.equal(out.cleanup.settled,true);
+    assert.deepEqual(f.isolated,f.initial);
+  });
 
 test('two engines: invalid load reason and pull timeout fail with owned cleanup, then allow a clean retry',async t=>{
   const f=await fixture(t);

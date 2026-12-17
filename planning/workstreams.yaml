@@ -634,8 +634,8 @@ workstreams:
       - id: LF-TSK-QLT-2581
         title: 正式候选验收锁定私有构建的隔离 Podman 引擎
         priority: P1
-        task_version: 1
-        change_version: 1.0.0
+        task_version: 2
+        change_version: 1.1.0
         task_source: planning/workstreams.yaml
         requirement_ids: [LF-REQ-009]
         estimated_minutes: 90
@@ -649,6 +649,7 @@ workstreams:
         - ops/podman/tests/candidate-routing.test.mjs
         - ops/podman/tests/candidate-runtime.test.mjs
         - ops/release/host_resources/release_docker_preflight.py
+        - ops/release/integrity/candidate_runtime_result_contract.py
         - ops/release/tests/candidate-proof.test.mjs
         - ops/release/tests/workflow.test.mjs
         - ops/release/workflow/release-execution-environment.mjs
@@ -672,6 +673,7 @@ workstreams:
         acceptance_criteria:
         - 准备、送验、验证、审查、裁决、消费和清理核对同一候选及引擎。保留原有冻结、独立性和只读边界。
         - 拒绝缺证、端点别名、身份和存储漂移。坏镜像仅在目标引擎因预期原因拒绝时通过反例。
+        - 核实隔离引擎上的 18082 端口和指定容器重名冲突。终止后在重试前只读原卷核实初始化未完成，消费端逐项核实四个反例与中断证据。
         - 安装、中断重试及清理不操作日常实例，未知资源保留，清理不明不得通过。
         acceptance_evidence: [合成双引擎命令及资源断言、请求摘要与漂移反例、开发报告和独立工程验收。]
         validation_command: node --test ops/podman/tests/candidate-routing.test.mjs ops/podman/tests/candidate-runtime.test.mjs ops/release/tests/workflow.test.mjs

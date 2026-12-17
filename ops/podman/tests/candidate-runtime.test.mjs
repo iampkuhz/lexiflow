@@ -19,8 +19,16 @@ test('request contract is exact target and binding and validates bounded absolut
     {target:candidate,status:'PASS'}]) assert.throws(()=>validateCandidateRequest(bad),/REQUEST_INVALID/);
 });
 
+function completedPhases() {
+  const phases=REQUIRED_PHASE_IDS.map(id=>({id,status:'PASS',facts:{}}));
+  phases[0].facts={apiPortConflictRejected:true,containerNameConflictRejected:true,
+    imageLoadFailureRejected:true,imagePullFailureRejected:true};
+  phases[4].facts={initInterrupted:true,incompleteMarkerVerified:true};
+  return phases;
+}
+
 test('only a complete ordered real-stage report with settled cleanup is eligible for PASS',()=>{
-  const value={status:'PASS',failure:null,phases:REQUIRED_PHASE_IDS.map(id=>({id,status:'PASS'})),
+  const value={status:'PASS',failure:null,phases:completedPhases(),
     cleanup:{status:'PASS',settled:true,ownedResourcesRemoved:true}};
   assert.equal(eligibleForPass(value),true);
   for(const id of REQUIRED_PHASE_IDS){const bad=structuredClone(value);bad.phases.find(x=>x.id===id).status='NOT_RUN';assert.equal(eligibleForPass(bad),false,id);}
@@ -30,7 +38,7 @@ test('only a complete ordered real-stage report with settled cleanup is eligible
 });
 
 test('successful execution marks PASS only after all required phases and owned cleanup settle',()=>{
-  const out={status:'FAIL',failure:null,phases:REQUIRED_PHASE_IDS.map(id=>({id,status:'PASS'})),cleanup:{status:'PASS',settled:true,ownedResourcesRemoved:true}};
+  const out={status:'FAIL',failure:null,phases:completedPhases(),cleanup:{status:'PASS',settled:true,ownedResourcesRemoved:true}};
   assert.equal(markPassIfComplete(out).status,'PASS');
   for(const mutate of [x=>x.phases.pop(),x=>x.phases[0].status='UNKNOWN',x=>x.phases.reverse(),x=>x.cleanup.status='UNKNOWN',x=>x.cleanup.settled=false,x=>x.cleanup.ownedResourcesRemoved=false,x=>x.failure={code:'X'}]){
     const bad=structuredClone(out);mutate(bad);assert.notEqual(markPassIfComplete(bad).status,'PASS');
@@ -158,21 +166,16 @@ test('owned running-container cleanup confirms graceful stop before removal', as
   }
 });
 
-test('port-conflict probe waits for listener binding before running a container', async () => {
-  let bound = false, closed = false;
-  const server = {
-    once: () => {},
-    listen: (_, __, ready) => { queueMicrotask(() => { bound = true; ready(); }); },
-    close: done => { closed = true; done(); },
-  };
-  const { execute, source } = await lifecycleFunction('reservePortFailure', 'nameConflictFailure', {
-    net: { createServer: () => server },
-    containerRun: () => { assert.equal(bound, true); return { ok: false }; },
-    inspectContainer: () => null, removeContainer: () => {}, assertOwned: () => {},
-  });
-  assert.equal(await execute('', 'image', 'owner', null, []), true);
-  assert.equal(closed, true);
-  assert.match(source, /await reservePortFailure\(root/u);
+test('completion requires each rejection and post-interruption proof',()=>{
+  const value={status:'PASS',failure:null,phases:completedPhases(),
+    cleanup:{status:'PASS',settled:true,ownedResourcesRemoved:true}};
+  for(const index of [0,4])for(const key of Object.keys(value.phases[index].facts)){
+    const bad=structuredClone(value);
+    delete bad.phases[index].facts[key];
+    assert.equal(eligibleForPass(bad),false,key);
+    bad.phases[index].facts[key]=1;
+    assert.equal(markPassIfComplete(bad).status,'FAIL',key);
+  }
 });
 
 test('nonzero supervised exit is unavailable while successful exit cannot prove a component fault', async () => {
