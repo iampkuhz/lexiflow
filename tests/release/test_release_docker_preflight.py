@@ -562,10 +562,19 @@ elif "compose" in args:
 
         endpoint, _, _ = self._podman_http_server()
         fixture, env, inputs = prepare(self.root, endpoint)
+        # 同一引擎上另一个构建的匿名镜像，不能计入本次查询或被删除。
+        other = self.root / "other-build.json"
+        sibling = json.dumps({
+            "image": "sha256:" + "c" * 64,
+            "labels": {"io.lexiflow.synthetic-build": "other-build"},
+        })
+        other.write_text(sibling)
         with patch.object(runtime, "_require_supported_host"):
             binding = runtime._binding(env)
         with patch.object(artifacts, "build_local_inputs", return_value=inputs):
             evidence = artifacts.produce_candidates(fixture, self.root, env, binding)
+        self.assertFalse((self.root / "built.json").exists())
+        self.assertEqual(other.read_text(), sibling)
         result = installation.execute_lifecycle(
             self.root, evidence, binding, env, fixture_root=fixture
         )
@@ -623,7 +632,7 @@ elif "compose" in args:
         config = json.loads(host.read_bytes())
         events = self.root / "events"
         image = self.root / "built.json"
-        for fault in ("save", "foreign", "residue"):
+        for fault in ("before-iid", "save", "foreign", "wrong-build", "ambiguous", "residue"):
             with self.subTest(fault=fault):
                 scratch = self.root / fault
                 scratch.mkdir()
@@ -635,9 +644,12 @@ elif "compose" in args:
                     **inputs, "artifact_root":scratch / "artifacts"
                 }), self.assertRaisesRegex(runtime.ConsumerError, "release-command-failed")):
                     artifacts.produce_candidates(fixture, scratch, env, binding)
-                commands = [line.split()[0] for line in events.read_text().splitlines()]
-                self.assertEqual(commands, ["build"] if fault == "foreign" else ["build", "remove"])
-                self.assertEqual(image.exists(), fault != "save")
+                first = "sha256:" + inputs["producer"]["datasets"][0]["sha256"]
+                expected = ["build " + first]
+                if fault in ("before-iid", "save", "residue"):
+                    expected.append("remove " + first)
+                self.assertEqual(events.read_text().splitlines(), expected)
+                self.assertEqual(image.exists(), fault not in ("before-iid", "save"))
                 image.unlink(missing_ok=True)
 
     def test_candidate_binding_checks_real_socket_and_native_store_across_languages(self):

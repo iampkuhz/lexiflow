@@ -12,6 +12,8 @@ const read = file => JSON.parse(fs.readFileSync(file, 'utf8'));
 const { endpoint, base, fault } = read(path.join(root, 'host.json'));
 const log = event => fs.appendFileSync(path.join(root, 'events'), event + '\n');
 const imageFile = path.join(root, 'built.json');
+const otherBuild = path.join(root, 'other-build.json');
+const ownerLabel = 'io.lexiflow.synthetic-build';
 
 function docker(args) {
   assert.equal(args[0], '--config');
@@ -26,22 +28,34 @@ function docker(args) {
     const labels = Object.fromEntries(args.flatMap((arg, i) =>
       arg === '--label' ? [args[i + 1].split('=')] : []));
     fs.writeFileSync(imageFile, JSON.stringify({ identity, image, labels, version: read('dataset.zip').version }));
-    fs.writeFileSync(flag('--iidfile'), image + '\n');
     log('build ' + image);
+    if (fault === 'before-iid') process.exit(1);
+    fs.writeFileSync(flag('--iidfile'), image + '\n');
     return {};
   }
   if (op === 'image' && sub === 'ls') {
-    if (fs.existsSync(imageFile)) {
-      const { image, labels } = read(imageFile);
-      if (fault !== 'foreign') assert.equal(flag('--filter'), 'label=io.lexiflow.synthetic-build=' + labels['io.lexiflow.synthetic-build']);
+    // 兼容端点默认漏列匿名镜像。残留反例只在 rm 返回成功后漏列。
+    const all = args.includes('--all') || args.includes('-a');
+    for (const file of [imageFile, otherBuild]) {
+      if (!fs.existsSync(file)) continue;
+      const { image, labels, removed } = read(file);
+      if (!all && (fault !== 'residue' || removed)) continue;
+      const filter = 'label=' + ownerLabel + '=' + labels[ownerLabel];
+      // 模拟列表过期，只有 inspect 才能发现令牌已被替换。
+      if (file === imageFile) {
+        if (fault !== 'foreign') assert.equal(flag('--filter'), filter);
+      } else if (args.includes('--filter') && flag('--filter') !== filter) continue;
       process.stdout.write(image + '\n');
+      if (fault === 'ambiguous') process.stdout.write('sha256:' + 'b'.repeat(64) + '\n');
     }
     process.exit(0);
   }
   if (op === 'image' && sub === 'rm') {
-    assert.equal(args.at(-1), read(imageFile).image);
     log('remove ' + args.at(-1));
-    if (fault !== 'residue') fs.unlinkSync(imageFile);
+    const built = read(imageFile);
+    assert.equal(args.at(-1), built.image);
+    if (fault === 'residue') fs.writeFileSync(imageFile, JSON.stringify({ ...built, removed: true }));
+    else fs.unlinkSync(imageFile);
     return {};
   }
   if (op === 'image' && sub === 'inspect') {
@@ -51,9 +65,9 @@ function docker(args) {
   assert.equal(op, 'image');
   assert.equal(sub, 'save');
   if (fault === 'save') process.exit(1);
-  if (fault === 'foreign') {
+  if (fault === 'foreign' || fault === 'wrong-build') {
     const other = read(imageFile);
-    other.labels['io.lexiflow.synthetic-build'] = 'foreign';
+    other.labels[fault === 'foreign' ? ownerLabel : 'io.lexiflow.build-id'] = 'foreign';
     fs.writeFileSync(imageFile, JSON.stringify(other));
   }
   fs.copyFileSync(imageFile, flag('--output'));

@@ -168,7 +168,8 @@ async function runDocker(args, context) {
 const ownerLabel = 'io.lexiflow.synthetic-build';
 async function removeSyntheticImage(context, plan) {
   const { token, imageId } = context.synthetic;
-  const list = async () => (await runDocker(['image', 'ls', '--no-trunc', '--quiet',
+  // 兼容端点默认会漏列无标签名的构建镜像，删除前后都必须查询全部镜像。
+  const list = async () => (await runDocker(['image', 'ls', '--all', '--no-trunc', '--quiet',
     '--filter', `label=${ownerLabel}=${token}`], context)).trim();
   const listed = await list();
   if (!listed && !imageId) return;
