@@ -522,6 +522,7 @@ class LifecycleRuntimeCheckTest(LifecycleCheckTest):
                 "node",
                 "npm",
                 "docker",
+                "podman",
                 "java-25-temurin",
                 "redis-test-endpoint",
                 "release-arm64-docker-host",
@@ -539,8 +540,8 @@ class LifecycleRuntimeCheckTest(LifecycleCheckTest):
         self.assertIn("ops/docker/tests/update-recovery.sh", input_closure(ROOT, first))
 
     def test_missing_tool_blocks_execution(self):
-        """真实 Docker 缺失时，执行器不能转去调用合成 fixture。"""
-        for missing in ("bash", "docker"):
+        """缺少 Docker 或 Podman 时不能转去调用合成 fixture。"""
+        for missing in ("bash", "docker", "podman"):
             with (
                 self.subTest(missing=missing),
                 tempfile.TemporaryDirectory() as directory,

@@ -663,6 +663,8 @@ workstreams:
         - tests/release/test_release_runtime_artifacts.py
         - tests/release/test_release_runtime_check.py
         - tests/release/test_release_runtime_lifecycle.py
+        - tests/verification/test_build_checks.py
+        - tests/verification/test_lifecycle_checks.py
         - tests/verification/test_toolchain.py
         forbidden_files: [secrets/**, .local/**, data/**, .env, backend/product/**, extension/**]
         deliverable: 同一隔离引擎上的两代构建与安装请求、按代失败与清理证据、跨进程回归及可复验的权限夹具。
