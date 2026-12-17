@@ -508,16 +508,6 @@ def _evaluate_conditions(
                     _chain_proof,
                 )
 
-                subject = submission.get("release_subject")
-                if (
-                    not subject
-                    or str(_candidate_directory)
-                    != subject["target"]["candidate_directory"]
-                ):
-                    raise CheckError(
-                        "release-candidate-mismatch",
-                        "expected frozen release candidate",
-                    )
                 candidate_snapshot = _prove_candidate(
                     repo,
                     _chain_proof(
@@ -529,6 +519,7 @@ def _evaluate_conditions(
                         }
                     ),
                     _candidate_directory,
+                    submission.get("release_subject"),
                 )
             # 结果交付边界重新读取目录、receipt、附件和身份来源；不得将索引视为新鲜度证明。
             fresh_submission = load_submission(repo, submission_id)

@@ -653,6 +653,7 @@ workstreams:
         - ops/release/workflow/run-release-workflow.mjs
         - planning/requirements.md
         - planning/workstreams.yaml
+        - scripts/acceptance/evidence/verify_candidate_acceptance_evidence.py
         - scripts/acceptance/task_definition/release_subject.py
         - scripts/acceptance/task_definition/task_acceptance_plan.py
         - scripts/acceptance/task_operations/evaluate_task_acceptance.py

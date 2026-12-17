@@ -368,6 +368,18 @@ class CandidateChainTests(unittest.TestCase):
         self.subject["runtime_request_sha256"] = "1" * 64
         self.assertEqual(self._consume()["result"], "BLOCKED")
 
+    def test_wrong_directory_rejected_before_node_proof(self):
+        with patch(
+            "scripts.acceptance.evidence.verify_candidate_acceptance_evidence._node_proof"
+        ) as node:
+            result = consume_candidate_pass(
+                self.f.root,
+                submission_id=self.f.submission_id,
+                candidate_directory=self.f.root / "other",
+            )
+        self.assertEqual(result["reason"], "release-candidate-mismatch", result)
+        node.assert_not_called()
+
     def test_stdout_tamper_blocks_even_when_chain_remains_intact(self):
         locator = f"tmp/quality/verification/{self.report['run_id']}/eng.release.candidate-runtime.stdout.log"
         (self.f.root / locator).write_text("{}")
