@@ -194,6 +194,7 @@ class BuildCheckTest(unittest.TestCase):
                 "node",
                 "npm",
                 "docker",
+                "podman",
                 "java-25-temurin",
                 "redis-test-endpoint",
                 "release-arm64-docker-host",

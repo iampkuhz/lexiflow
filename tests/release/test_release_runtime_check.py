@@ -127,6 +127,7 @@ with patch.object(runtime, '_read_envelope', return_value={envelope()!r}), \\
         )
         with (
             patch.object(runtime, "_require_supported_host"),
+            patch.object(runtime.release_docker_preflight, "candidate_podman_binding", return_value="b" * 64),
             patch.object(
                 runtime.release_docker_preflight,
                 "preflight",
@@ -138,7 +139,8 @@ with patch.object(runtime, '_read_envelope', return_value={envelope()!r}), \\
             result = runtime._binding(
                 {"LEXIFLOW_RELEASE_ARM64_DOCKER_HOST": "unix:///private/docker.sock"},
             )
-        self.assertIs(result, binding)
+        self.assertIs(result.daemon, binding)
+        self.assertEqual(result.digest, "b" * 64)
         preflight.assert_called_once_with(
             {"DOCKER_HOST": "unix:///private/docker.sock", "PATH": ""}
         )
@@ -252,6 +254,35 @@ with patch.object(runtime, '_read_envelope', return_value={envelope()!r}), \\
                 scratch / "source-parent",
             )
             self.assertFalse(scratch.exists())
+
+    def test_owned_scratch_removed_on_interruption_but_replacement_is_retained(self):
+        from scripts.checks.release.source import check_synthetic_release_lifecycle as runtime
+
+        for replace in (False, True):
+            with self.subTest(replace=replace), tempfile.TemporaryDirectory() as directory:
+                scratch = Path(directory).resolve() / "scratch"
+                scratch.mkdir()
+                value = envelope()
+
+                def interrupt(*args):
+                    if replace:
+                        scratch.rename(scratch.with_name("original"))
+                        scratch.mkdir()
+                        (scratch / "foreign").touch()
+                    raise SystemExit(143)
+
+                with (
+                    patch.object(runtime, "decode_child_request",
+                                 return_value=({}, value["snapshot"], value["run_id"])),
+                    patch.object(runtime.tempfile, "mkdtemp", return_value=str(scratch)),
+                    patch.object(runtime, "consume_verify_snapshot", side_effect=interrupt),
+                    self.assertRaises(ConsumerError if replace else SystemExit),
+                ):
+                    runtime.run_consumer(directory, value, environ={})
+                if replace:
+                    self.assertTrue((scratch / "foreign").is_file())
+                else:
+                    self.assertFalse(scratch.exists())
 
     def test_public_bounded_process_boundary_preserves_fail_closed_facts(self):
         """共用 ops 边界只接受零退出及完整清理，不依赖 synthetic 检查。"""

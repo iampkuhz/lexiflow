@@ -970,6 +970,7 @@ checks:
   - node
   - npm
   - docker
+  - podman
   - java-25-temurin
   - redis-test-endpoint
   - release-arm64-docker-host
@@ -984,6 +985,7 @@ checks:
   - requirements-dev.txt
   - scripts/local/run_with_java_toolchain.py
   - scripts/checks/release/source
+  - scripts/checks/release/candidate
   - AGENTS.md
   - .gitignore
   - ops/release
@@ -1026,6 +1028,7 @@ checks:
   - path: ops/release/__init__.py
   - path: scripts/local/run_with_java_toolchain.py
   - path: scripts/checks/release/source
+  - path: scripts/checks/release/candidate
   - path: AGENTS.md
   - path: .gitignore
   - path: ops/release/test_tools
