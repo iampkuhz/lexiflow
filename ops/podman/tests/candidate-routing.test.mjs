@@ -1,3 +1,4 @@
+import { podman, ok, absent, refusal, archiveError, pullError } from './candidate-engine.mjs';
 import net from 'node:net';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -23,12 +24,6 @@ const proof = { buildIdentity: identity, candidateSha256: target.candidateSha256
   manifest: { artifacts: [{ role: 'extension', metadata: { expectedDataset: dataset } },
     { role: 'dataset', sha256: dataset.sha256 },
     { role: 'runtime-image', platform: 'linux/arm64', path: 'images/linux-arm64/runtime-image.tar', imageDigest: image }] } };
-const archiveError = 'Error: unable to load image: payload does not match any of the supported image formats:\n * oci-archive: loading index: open /fixture/index.json: no such file or directory\n * docker-archive: loading tar component "manifest.json": file does not exist';
-const pullError = 'Error: pinging container registry 127.0.0.1:65534: dial tcp 127.0.0.1:65534: connect: connection refused';
-const ok = (stdout = '') => ({ status: 0, stdout: typeof stdout === 'string' ? stdout : JSON.stringify(stdout) });
-const absent = { status: 1 };
-const refusal = stderr => ({ status: 125, stderr });
-
 // 合成宿主及制品只在这个测试进程替换，执行实际 Node 入口、控制流和私有命令环境。
 async function loadCandidateRuntime() {
   const custom = registerHooks({
@@ -117,153 +112,10 @@ async function fixture(t) {
     assert.equal(env.CONTAINER_HOST, endpoint);
     assert.equal(env.DOCKER_HOST, endpoint);
     assert.equal(args[0], '--url');
-    return podman(isolated,state,args.slice(2));
+    return podman(isolated,state,args.slice(2),image,identity);
   });
   syncBuiltinESMExports();
   return { state, isolated, initial: initial.isolated, calls, run:()=>runCandidateRuntime({target,podmanBindingSha256:digest}) };
-}
-
-function podman({images,containers,volumes}, state, args) {
-  const [op,sub] = args, last = args.at(-1);
-  const byId = id => [...containers.values()].find(c=>c.Id===id);
-  const flag = key => args[args.indexOf(key)+1];
-  const labels = () => Object.fromEntries([flag('--label').split('=')]);
-  const volume = (Name,Labels) => ({Name,Labels,Driver:'local',Mountpoint:'/data/'+Name,CreatedAt:'now'});
-  const hash = char => ok(char.repeat(64)+'  /data\n');
-  const initHash = char => ok(char.repeat(64)+'  .lexiflow-initializing\n');
-  const exit = c => { c.State={Status:'exited',ExitCode:1}; return ok(); };
-  if(op==='ps')return ok([...containers.values()]);
-  if(op==='image'&&sub==='exists')return images.includes(last)?ok():absent;
-  if(op==='image'&&sub==='inspect')return ok([{Id:image,Os:'linux',Architecture:'arm64',Labels:{
-    'org.opencontainers.image.version':identity.softwareVersion,'org.opencontainers.image.revision':identity.sourceCommit,
-    'io.lexiflow.build-id':identity.buildId,'io.lexiflow.source-sha256':identity.sourceSha256,'io.lexiflow.image-role':'runtime',
-  }}]);
-  if(op==='load'){
-    if(last.endsWith('invalid-runtime-image.tar'))return refusal(state.mode==='bad-load'?'connection refused':state.loadError??archiveError);
-    images.push(image);
-    if(state.mode==='drift')state.digest='f'.repeat(64);
-    return ok();
-  }
-  if(op==='pull'){
-    if(state.mode==='timeout')return {status:null,error:{code:'ETIMEDOUT'}};
-    const [,token]=/^127\.0\.0\.1:65534\/lexiflow-acceptance\/no-such-([a-f0-9]{32}):invalid$/.exec(last);
-    return refusal((state.pullError??pullError).replaceAll('TOKEN',token));
-  }
-  if(op==='rmi'){ if(state.mode!=='residue')images.splice(images.indexOf(last),1); return ok(); }
-  if(op==='volume'){
-    if(sub==='ls')return ok([...volumes.values()]);
-    if(sub==='inspect')return ok([volumes.get(last)]);
-    if(sub==='create'){ volumes.set(last,volume(last,labels())); return ok(); }
-    if(sub==='rm'){ volumes.delete(last); return ok(); }
-  }
-  if(op==='container'&&sub==='exists')return containers.has(last)?ok():absent;
-  if(op==='inspect')return ok([containers.get(last)]);
-  if(op==='port'){
-    const holder=byId(sub);
-    if(!holder?.Published || holder.State.Status!=='running' || last!=='8080/tcp')return absent;
-    return ok(state.mode==='wrong-binding'?'127.0.0.1:18081\n':'127.0.0.1:18082\n');
-  }
-  if(op==='logs')return ok('lexiflow-runtime: volume-unknown-content\n');
-  if(op==='run'&&args.includes('--rm')){
-    const v=volumes.get(flag('--volume').split(':')[0]);
-    if(last.includes('.lexiflow-initializing')){
-      assert.ok(args.includes('--read-only'));
-      assert.ok(flag('--volume').endsWith(':/var/lib/lexiflow:ro'));
-      assert.equal(v,state.observedVolume);
-      state.events.push('read:'+v.marker);
-      if(v.marker!=='initializing')return absent;
-      return initHash(state.mode==='changed-marker'?'f':'a');
-    }
-    if(last.includes('printf foreign'))v.foreign=true;
-    if(last.includes('LEXIFLOW-CORRUPT-DB'))state.corrupt=true;
-    if(last.includes('mv -f'))state.corrupt=false;
-    return hash(last.includes('lexiflow-ready')?'a':state.corrupt?'b':'c');
-  }
-  if(op==='run'||op==='create'){
-    const name=flag('--name');
-    if(containers.has(name)){
-      const owner=containers.get(name);
-      state.events.push('collision');
-      const other=state.mode==='wrong-name'?'unrelated':name;
-      const id=state.mode==='wrong-id'?'f'.repeat(64):owner.Id;
-      if(state.mode==='collision')return refusal('Error: remote service unavailable');
-      if(state.mode==='collision-ok')return ok();
-      if(state.mode==='quoted-id')return refusal(`Error: error creating container storage: the container name "${name}" is already in use by "${id}".`);
-      const reason=`Error: creating container storage: the container name "${other}" is already in use by ${id}. You have to remove that container to be able to reuse that name: that name is already in use`;
-      if(state.mode==='remote-name')return refusal(reason+'\n');
-      if(state.mode==='mixed-name')return refusal(reason+'; Error: remote service unavailable\n');
-      return refusal(reason+', or use --replace to instruct Podman to do so.');
-    }
-    const published=args.includes('127.0.0.1:18082:8080');
-    if(name.endsWith('-port')){
-      state.events.push('port');
-      if(state.mode==='port')return refusal('Error: remote service unavailable');
-      if(state.mode==='port-ok')return ok();
-      if(!published||![...containers.values()].some(c=>c.Published&&c.State.Status==='running'))
-        return refusal('Error: no target listener');
-      if(state.remotePort){
-        const holder=containers.get(name.slice(0,-5)+'-holder');
-        const rejected={Id:'f'.repeat(64),Image:image,Labels:labels(),State:{Status:'configured'}};
-        containers.set(name,rejected);
-        if(state.mode==='holder-stopped')holder.State.Status='exited';
-        if(state.mode==='holder-replaced')holder.Id='e'.repeat(64);
-        if(state.mode==='binding-lost')holder.Published=false;
-        if(state.mode==='reject-running')rejected.State.Status='running';
-        if(state.mode==='reject-foreign')rejected.Labels={};
-        return state.remotePort;
-      }
-      if(state.mode==='pasta')return refusal("Error: pasta failed with exit code 1:\nFailed to bind port 18082 (Address already in use) for option '-t 127.0.0.1/18082-18082:8080-8080'");
-      if(state.mode==='tcp4')return refusal('Error: cannot listen on the TCP port: listen tcp4 127.0.0.1:18082: bind: address already in use');
-      const port=state.mode==='wrong-port'?18081:18082;
-      const reason=`Error: rootlessport listen tcp 127.0.0.1:${port}: bind: address already in use`;
-      if(state.mode==='port-exit')return {status:1,stderr:reason};
-      if(state.mode==='mixed-error')return refusal('Error: remote service unavailable\n'+reason);
-      return refusal(reason);
-    }
-    if(name===state.interruptedName){
-      const retained=volumes.get(flag('--volume').split(':')[0]);
-      assert.equal(retained,state.observedVolume);
-      state.events.push('retry:'+retained.marker);
-    }
-    const mounts=args.flatMap((v,i)=>{
-      if(v!=='--volume')return [];
-      const [Name,Destination]=args[i+1].split(':');
-      if(!volumes.has(Name))volumes.set(Name,volume(Name,{}));
-      return [{Name,Destination,Type:'volume',RW:true}];
-    });
-    const c={Id:String(++state.nextId).padStart(64,'0'),Image:image,Labels:labels(),Mounts:mounts,Published:published,
-      State:{Status:op==='create'?'created':'running'}};
-    containers.set(name,c);
-    if(state.mode==='foreign')c.Labels={};
-    if(volumes.get(mounts[0]?.Name)?.foreign||state.corrupt)exit(c);
-    return ok(c.Id);
-  }
-  if(op==='exec'&&last.includes('.lexiflow-initializing')){
-    const c=byId(sub);
-    state.observedVolume=volumes.get(c.Mounts[0].Name);
-    state.observedVolume.marker='initializing';
-    state.interruptedName=[...containers].find(([,v])=>v===c)[0];
-    state.events.push('observe:initializing');
-    return initHash('a');
-  }
-  if(op==='exec')return last.includes('kill -KILL')?exit(containers.get(sub)??byId(sub)):hash('a');
-  if(op==='stop'||op==='kill'){
-    const c=byId(last);
-    if(op==='kill'){
-      const v=volumes.get(c.Mounts[0].Name);
-      assert.equal(v,state.observedVolume);
-      if(state.mode==='replaced-volume')v.CreatedAt='replacement';
-      if(state.mode==='late-kill')v.marker='ready';
-      if(state.mode==='pending')v.marker='ready.pending';
-      if(state.mode==='lost-marker')delete v.marker;
-      state.events.push('kill:'+v.marker);
-      c.State={Status:'exited',ExitCode:state.mode==='wrong-exit'?1:137};
-      return ok();
-    }
-    return exit(c);
-  }
-  if(op==='rm'){for(const [name,c] of containers)if(c.Id===last)containers.delete(name);return ok();}
-  throw new Error('Unexpected fake command '+op);
 }
 
 test('two engines: full lifecycle interrupts init, retries, cleans and repeats on the isolated engine', async t=>{

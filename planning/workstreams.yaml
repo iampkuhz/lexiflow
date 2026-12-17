@@ -631,6 +631,49 @@ workstreams:
         required_check_ids:
         - eng.repository.docs
         depends_on: []
+      - id: LF-TSK-QLT-2584
+        title: 统一两代合成安装与实际候选的 Podman 绑定和运行请求
+        priority: P1
+        task_version: 1
+        change_version: 1.0.0
+        task_source: planning/workstreams.yaml
+        requirement_ids: [LF-REQ-009]
+        discovered_from: LF-TSK-QLT-2581
+        estimated_minutes: 75
+        kind: implementation
+        lifecycle_state: READY
+        allowed_files:
+        - config/engineering/module-checks.yaml
+        - docs/scenarios/github-actions.md
+        - ops/podman/tests/candidate-engine.mjs
+        - ops/podman/tests/candidate-routing.test.mjs
+        - ops/release/build/release-image-builder.mjs
+        - ops/release/test_tools/build-synthetic-release-candidates.mjs
+        - ops/release/tests/synthetic-candidates.test.mjs
+        - planning/workstreams.yaml
+        - scripts/checks/release/candidate/check_candidate_installation_lifecycle.py
+        - scripts/checks/release/source/candidate_runtime.py
+        - scripts/checks/release/source/check_synthetic_release_lifecycle.py
+        - scripts/checks/release/source/release_installation_checks.py
+        - scripts/checks/release/source/release_test_artifact_builder.py
+        - tests/release/synthetic-engine.mjs
+        - tests/release/synthetic_candidate_fixture.py
+        - tests/release/test_candidate_runtime_check.py
+        - tests/release/test_release_docker_preflight.py
+        - tests/release/test_release_runtime_artifacts.py
+        - tests/release/test_release_runtime_check.py
+        - tests/release/test_release_runtime_lifecycle.py
+        - tests/verification/test_toolchain.py
+        forbidden_files: [secrets/**, .local/**, data/**, .env, backend/product/**, extension/**]
+        deliverable: 同一隔离引擎上的两代构建与安装请求、按代失败与清理证据、跨进程回归及可复验的权限夹具。
+        acceptance_criteria:
+        - 从首次核实到清理固定规范 socket、原生身份与存储。缺证、替换或漂移即停止，未证归属不删除，清理不明不得通过。
+        - 两代真实调用固定 Node 入口，逐代核对候选、干净源码、构建身份、目录、八阶段与资料。实际候选保留原请求和快照前后核验。
+        - 结构化失败不可因退出 0 通过。模拟日常机 11 项服务零写入。两种掩码下分别检出权限与内容变化。
+        acceptance_evidence: [合成双引擎及跨进程正反例、两种权限掩码回放、开发报告和独立工程验收。]
+        validation_command: python3 -m unittest tests.release.test_release_docker_preflight tests.release.test_release_runtime_lifecycle tests.release.test_candidate_runtime_check tests.verification.test_toolchain
+        required_check_ids: [eng.release.docker-contract, eng.release.build, eng.release.python-tests, eng.verification.module-tests, eng.repository.python-quality, eng.repository.docs, eng.repository.planning]
+        depends_on: []
       - id: LF-TSK-QLT-2583
         title: 只在完整诊断证明坏镜像按预期被拒时通过反例
         priority: P1

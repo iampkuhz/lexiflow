@@ -266,6 +266,7 @@ class ToolchainTests(unittest.TestCase):
             root = Path(directory)
             (root / "tool.py").write_text("tool", encoding="utf-8")
             (root / "dep.py").write_text("dep-v1", encoding="utf-8")
+            (root / "dep.py").chmod(0o644)
             dep = SimpleNamespace(
                 metadata={"Name": "dep"},
                 files=[Path("dep.py")],

@@ -12,12 +12,13 @@ const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../.
 const sha = data => createHash('sha256').update(data).digest('hex');
 const dataset = (i) => ({ file: ['dataset-a.zip', 'dataset-b.zip'][i], bytes: 5,
   sha256: sha(`zip-${i}`), datasetVersion: i + 1, preparationPolicy: 'lexiflow.deterministic-preparation.priority-v2' });
-const input = { scratchDirectory: '/private/synthetic-test', endpoint: 'unix:///private/docker.sock', datasets: [dataset(0), dataset(1)] };
+const input = { scratchDirectory: '/private/synthetic-test', endpoint: 'unix:///private/docker.sock', podmanBindingSha256: 'b'.repeat(64), datasets: [dataset(0), dataset(1)] };
 const { validateSyntheticInput, syntheticDescriptor, readSyntheticInput, syntheticLayout } = await import('../test_tools/build-synthetic-release-candidates.mjs');
 
 test('fixed input rejects modes, platforms, path selection, shape and non-distinct generations', () => {
   assert.equal(validateSyntheticInput(input), input);
-  for (const value of [{ ...input, platform: 'linux/amd64' }, { ...input, operation: 'images' },
+  for (const value of [{ ...input, podmanBindingSha256: undefined }, { ...input, podmanBindingSha256: '' },
+    { ...input, platform: 'linux/amd64' }, { ...input, operation: 'images' },
     { ...input, repoRoot: '/untrusted' }, { ...input, endpoint: 'tcp://untrusted:2375' },
     { ...input, datasets: [dataset(0), dataset(0)] }, { ...input, scratchDirectory: '/private/../tmp/x' },
     { ...input, datasets: [{ ...dataset(0), bytes: 0 }, dataset(1)] }])
@@ -42,7 +43,7 @@ test('frozen source inside owned scratch is allowed, actual artifact/output over
     assert.throws(() => syntheticLayout(root, '/private/scratch'));
 });
 
-test('single Node transaction really calls one image build, two assembly and verification operations', async (t) => {
+test('single Node transaction builds, assembles and verifies both generations on the pinned engine', async (t) => {
   // Native test loader replaces imported dependencies; production has no injectable executor seam.
   const calls = []; const identity = { softwareVersion: '1.2.3', sourceCommit: 'a'.repeat(40), buildId: 'c'.repeat(64), dirty: false };
   t.mock.module('../integrity/source-build-identity.mjs', { namedExports: { resolveCleanBuildIdentity: () => identity } });
@@ -64,7 +65,8 @@ test('single Node transaction really calls one image build, two assembly and ver
     extensionBindings.push(expectedDataset); assert.deepEqual(buildIdentity, identity);
     return { archive: extensionBytes(identity, expectedDataset) };
   } } });
-  t.mock.module('../build/release-image-builder.mjs', { namedExports: { buildCandidateImages: async request => {
+  t.mock.module('../build/release-image-builder.mjs', { namedExports: { buildCandidateImages: async (request, digest) => {
+    assert.equal(digest, input.podmanBindingSha256);
     calls.push('images'); assert.equal(request.platform, 'linux/arm64'); imageBindings.push(request.descriptor.dataset);
     assert.equal(request.endpoint, input.endpoint);
     const directory = path.join(request.outputParent, `candidate-${calls.filter(item => item === 'images').length}`); await mkdir(directory);

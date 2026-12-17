@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -55,6 +56,7 @@ class ConsumerError(RuntimeError):
 
     def __init__(self, status: str, reason: str) -> None:
         self.status, self.reason = status, reason
+        self.generations: list[dict[str, Any]] = []
         progress = _PROGRESS.get()
         self.checks_run = progress[0] if progress is not None else 0
         super().__init__(f"{status}/{reason}")
@@ -142,21 +144,42 @@ def _check_environment(repo: Path, environ: Mapping[str, str]) -> list[str]:
     return missing
 
 
-def _binding(env: Mapping[str, str]) -> Any:
+@dataclass(frozen=True, repr=False)
+class PinnedEngine:
+    """从首次只读核实起保留兼容 API 预检身份与候选所用的原生摘要。"""
+
+    daemon: release_docker_preflight.Binding
+    digest: str
+
+    @property
+    def endpoint(self) -> str:
+        """仅取预检核实的端点。"""
+        return self.daemon.endpoint
+
+    def recheck(self) -> None:
+        """兼容 API 和原生引擎必须仍指向同一目标。"""
+        if release_docker_preflight.recheck(self.daemon).status != "PASS":
+            raise ConsumerError("FAIL", "release-docker-binding-changed")
+
+
+def _binding(env: Mapping[str, str]) -> PinnedEngine:
     """绑定唯一 ARM64 daemon，不接受平台选择。"""
     _require_supported_host()
-    key = "LEXIFLOW_RELEASE_ARM64_DOCKER_HOST"
-    endpoint = env.get(key, "").strip()
+    from scripts.checks.release.source import candidate_runtime
+
+    endpoint = env.get(candidate_runtime.ENDPOINT_ENV, "")
     if not endpoint:
         raise ConsumerError("BLOCKED", "missing-lexiflow-release-arm64-docker-host")
     if not endpoint.startswith("unix://"):
         raise ConsumerError("FAIL", "release-docker-endpoint-invalid")
+    digest = candidate_runtime.read_binding(endpoint)
     info = release_docker_preflight.preflight(
         {"DOCKER_HOST": endpoint, "PATH": env.get("PATH", "")}
     )
     if info.status != "PASS" or info.binding is None:
         raise ConsumerError(info.status, info.reason)
-    return info.binding
+    candidate_runtime.check_binding(info.binding.endpoint, digest)
+    return PinnedEngine(info.binding, digest)
 
 
 def run_consumer(
@@ -187,27 +210,15 @@ def run_consumer(
     check_id = envelope["check_id"]
     context = {"run_id": run_id, "check_id": check_id}
     progress = [0]
-    progress_token = _PROGRESS.set(progress)
     scratch_path = Path(tempfile.mkdtemp(prefix="lexiflow-release-runtime-")).resolve()
-    source_parent = scratch_path / "source-parent"
-    source_parent.mkdir(mode=0o700)
+    owned = scratch_path.lstat()
+    progress_token = _PROGRESS.set(progress)
     try:
+        source_parent = scratch_path / "source-parent"
+        source_parent.mkdir(mode=0o700)
         fixture = consume_verify_snapshot(
-            repo,
-            context,
-            envelope["snapshot"],
-            source_parent,
+            repo, context, envelope["snapshot"], source_parent
         )
-    except BridgeError as exc:
-        try:
-            shutil.rmtree(scratch_path)
-        except OSError:
-            _PROGRESS.reset(progress_token)
-            raise ConsumerError("FAIL", "release-scratch-cleanup-failed") from None
-        error = ConsumerError(exc.status, exc.code)
-        _PROGRESS.reset(progress_token)
-        raise error from None
-    try:
         fixture_root = Path(fixture["fixture"])
         current = snapshot_check_inputs(repo, effective)
         if json.dumps(current, sort_keys=True, separators=(",", ":")) != json.dumps(
@@ -220,8 +231,10 @@ def run_consumer(
         # Native endpoints are checked before any build or Docker side effect.
         binding = _binding(env)
         evidence = produce_candidates(fixture_root, scratch_path, env, binding)
-        if not isinstance(evidence, dict) or evidence.get("status", "PASS") != "PASS":
+        if not isinstance(evidence, dict) or evidence.get("status") != "PASS":
             raise ConsumerError("FAIL", "release-runtime-evidence-invalid")
+        if evidence.get("sourceCommit") != fixture["provenance"]["fixtureCommit"]:
+            raise ConsumerError("FAIL", "release-candidate-source-mismatch")
         lifecycle = execute_lifecycle(
             scratch_path, evidence, binding, env, fixture_root=fixture_root
         )
@@ -240,17 +253,28 @@ def run_consumer(
         result["errors"] = 0
         result["skipped"] = 0
         result["reason"] = ""
-        shutil.rmtree(scratch_path)
-        _PROGRESS.reset(progress_token)
         return result
+    except BridgeError as exc:
+        raise ConsumerError(exc.status, exc.code) from None
     except ConsumerError:
-        # Leave the task-owned scratch intact for diagnosis; never recursively clean daemon resources here.
-        _PROGRESS.reset(progress_token)
         raise
     except Exception:
-        error = ConsumerError("FAIL", "release-runtime-consumer-failed")
-        _PROGRESS.reset(progress_token)
-        raise error from None
+        raise ConsumerError("FAIL", "release-runtime-consumer-failed") from None
+    finally:
+        pending = sys.exception()
+        try:
+            if not os.path.samestat(owned, scratch_path.lstat()):
+                raise OSError("scratch-replaced")
+            shutil.rmtree(scratch_path)
+            if os.path.lexists(scratch_path):
+                raise OSError("scratch-remains")
+        except OSError:
+            error = ConsumerError("FAIL", "release-scratch-cleanup-failed")
+            if isinstance(pending, ConsumerError):
+                error.generations = pending.generations
+            raise error from None
+        finally:
+            _PROGRESS.reset(progress_token)
 
 
 def _run_bounded(
@@ -285,6 +309,8 @@ def main() -> int:
         return 0
     except ConsumerError as exc:
         report: dict[str, Any] = {"status": exc.status, "reason": exc.reason}
+        if exc.generations:
+            report["generations"] = exc.generations
         if envelope is not None:
             report.update(
                 {

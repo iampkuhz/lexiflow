@@ -91,6 +91,10 @@ class CandidateRuntimeCheckTests(unittest.TestCase):
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name).resolve()
         self.request = request(self.root)
+        self.native = self.enterContext(patch(
+            "ops.release.host_resources.release_docker_preflight.candidate_podman_binding",
+            return_value=self.request["podmanBindingSha256"],
+        ))
         self.file = self.root / "request.json"
         self.file.write_text(json.dumps(self.request))
         self.env = {
@@ -144,6 +148,8 @@ class CandidateRuntimeCheckTests(unittest.TestCase):
         for raw in [
             b'{"target":{},"target":{}}',
             b"NaN",
+            json.dumps({"target": self.request["target"]}).encode(),
+            json.dumps({**self.request, "podmanBindingSha256": ""}).encode(),
             b" " * (check.MAX_REQUEST_BYTES + 1),
             json.dumps({**self.request, "status": "PASS"}).encode(),
             json.dumps({**self.request, "extra": self.request["target"]}).encode(),
@@ -255,6 +261,20 @@ class CandidateRuntimeCheckTests(unittest.TestCase):
                 check.run_consumer(self.root, self.envelope, self.env)
             child.assert_not_called()
 
+    def test_native_binding_must_match_frozen_request_before_and_after_child(self):
+        for before in (False, True):
+            self.native.side_effect = ["0" * 64] if before else ["e" * 64, "0" * 64]
+            with (
+                self.subTest(before=before),
+                patch("scripts.verification.planning.check_definitions.load_declarations",
+                      return_value={"checks": [self.declared]}),
+                patch.object(check.process_runtime, "_run_bounded",
+                             return_value=(json.dumps(result(self.request)).encode(), b"")) as child,
+                self.assertRaisesRegex(check.ConsumerError, "candidate-runtime-binding-invalid"),
+            ):
+                check.run_consumer(self.root, self.envelope, self.env)
+            self.assertEqual(child.call_count, int(not before))
+
     def test_mutation_during_child_invalidates_success(self):
         for source in (True, False):
             with self.subTest(source=source):
@@ -281,7 +301,7 @@ class CandidateRuntimeCheckTests(unittest.TestCase):
 
     def test_success_requires_complete_phases_cleanup_and_exact_candidate_binding(self):
         good = result(self.request)
-        check._validate_result(good, self.request)
+        check.candidate_runtime.validate_result(good, self.request)
         bad_values = []
         for mutate in (
             lambda v: v["phases"].pop(),
@@ -297,9 +317,9 @@ class CandidateRuntimeCheckTests(unittest.TestCase):
             bad_values.append(bad)
         for bad in bad_values:
             with self.subTest(bad=bad), self.assertRaises(check.ConsumerError):
-                check._validate_result(bad, self.request)
+                check.candidate_runtime.validate_result(bad, self.request)
         for status in ("BLOCKED", "FAIL"):
-            check._validate_result(
+            check.candidate_runtime.validate_result(
                 {"schemaVersion": "lexiflow.candidate-runtime.v2", "status": status},
                 self.request,
             )

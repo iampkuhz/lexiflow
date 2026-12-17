@@ -1,16 +1,17 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { constants, createReadStream, createWriteStream } from 'node:fs';
 import { chmod, lstat, link, mkdir, mkdtemp, readFile, rm, unlink, writeFile } from 'node:fs/promises';
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import path from 'node:path';
 import { prepareImageBuild } from './release-image-build-plan.mjs';
-import { runDocker } from './release-build-process.mjs';
+import { runDocker as executeDocker } from './release-build-process.mjs';
+import { resolveCandidatePodmanBinding } from '../workflow/release-execution-environment.mjs';
 
 const reject = (code) => { throw new Error(code); };
 const exactKeys = (value, names) => value && typeof value === 'object' && !Array.isArray(value)
   && Object.keys(value).sort().join('\0') === [...names].sort().join('\0');
-const knownDockerErrors = new Set(['DOCKER_COMMAND_FAILED', 'DOCKER_COMMAND_TIMEOUT', 'DOCKER_OUTPUT_LIMIT', 'DOCKER_UNAVAILABLE']);
+const knownDockerErrors = new Set(['PODMAN_BINDING_DRIFT', 'IMAGE_CLEANUP_UNPROVEN', 'DOCKER_COMMAND_FAILED', 'DOCKER_COMMAND_TIMEOUT', 'DOCKER_OUTPUT_LIMIT', 'DOCKER_UNAVAILABLE']);
 const MAX_IMAGE_BYTES = 2 ** 40;
 const FILE_FLAGS = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0);
 const within = (parent, child) => {
@@ -142,6 +143,45 @@ async function readImageId(iidFile) {
   return value;
 }
 
+// 合成安装在同一引擎先构建再加载。每条命令独立复核，发现漂移后也禁止清理。
+function verifyEngine(context) {
+  const pin = context.synthetic;
+  if (!pin) return;
+  if (!pin.lost) {
+    try {
+      const digest = resolveCandidatePodmanBinding(pin.repo, {
+        PATH: process.env.PATH, LEXIFLOW_RELEASE_ARM64_DOCKER_HOST: context.endpoint,
+      });
+      if (digest === pin.digest) return;
+    } catch { /* 原生身份缺失也不能重新绑定。 */ }
+    pin.lost = true;
+  }
+  reject('PODMAN_BINDING_DRIFT');
+}
+
+async function runDocker(args, context) {
+  verifyEngine(context);
+  try { return await executeDocker(args, context); }
+  finally { verifyEngine(context); }
+}
+
+const ownerLabel = 'io.lexiflow.synthetic-build';
+async function removeSyntheticImage(context, plan) {
+  const { token, imageId } = context.synthetic;
+  const list = async () => (await runDocker(['image', 'ls', '--no-trunc', '--quiet',
+    '--filter', `label=${ownerLabel}=${token}`], context)).trim();
+  const listed = await list();
+  if (!listed && !imageId) return;
+  if (!/^(?:sha256:)?[a-f0-9]{64}$/.test(listed)) reject('IMAGE_CLEANUP_UNPROVEN');
+  const id = listed.startsWith('sha256:') ? listed : 'sha256:' + listed;
+  if (imageId && id !== imageId) reject('IMAGE_CLEANUP_UNPROVEN');
+  await inspectCandidateImage(id, context, plan.platform, {
+    ...identityLabels(plan.buildIdentity), [ownerLabel]: token,
+  });
+  await runDocker(['image', 'rm', '--no-prune', id], context);
+  if (await list()) reject('IMAGE_CLEANUP_UNPROVEN');
+}
+
 async function buildOnePlatform(planItem, contextRoot, candidateDirectory, dockerContext) {
   const resultIds = [];
   for (const buildArgv of planItem.commands) {
@@ -149,8 +189,11 @@ async function buildOnePlatform(planItem, contextRoot, candidateDirectory, docke
     if (buildArgv[0] !== 'docker' || buildArgv[1] !== 'build' || iidFlag < 0 || !buildArgv[iidFlag + 1]
       || path.basename(buildArgv[iidFlag + 1]) !== buildArgv[iidFlag + 1]) reject('BUILD_PLAN_INVALID');
     const iidFile = path.join(contextRoot, buildArgv[iidFlag + 1]);
-    await runDocker(buildArgv.slice(1), { ...dockerContext, cwd: contextRoot, timeoutMs: 900_000 });
+    const args = buildArgv.slice(1);
+    if (dockerContext.synthetic) args.splice(1, 0, '--label', `${ownerLabel}=${dockerContext.synthetic.token}`);
+    await runDocker(args, { ...dockerContext, cwd: contextRoot, timeoutMs: 900_000 });
     const imageId = await readImageId(iidFile);
+    if (dockerContext.synthetic) dockerContext.synthetic.imageId = imageId;
     const architecture = planItem.platform;
     await inspectCandidateImage(imageId, dockerContext, architecture, identityLabels(planItem.buildIdentity));
     await rm(iidFile, { force: false });
@@ -169,7 +212,7 @@ async function buildOnePlatform(planItem, contextRoot, candidateDirectory, docke
   return records;
 }
 
-export async function buildCandidateImages(input) {
+export async function buildCandidateImages(input, syntheticBinding) {
   if (!exactKeys(input, ['repoRoot', 'artifactRoot', 'descriptor', 'outputParent', 'endpoint', 'platform'])) reject('BUILD_INPUT_INVALID');
   const { repoRoot, artifactRoot, descriptor, outputParent, platform: selectedPlatform } = input;
   if (selectedPlatform !== 'linux/arm64') reject('BUILD_INPUT_INVALID');
@@ -194,6 +237,9 @@ export async function buildCandidateImages(input) {
     await mkdir(configDirectory, { mode: 0o700 });
     await writeFile(path.join(configDirectory, 'config.json'), '{"auths":{}}\n', { flag: 'wx', mode: 0o600 });
     const dockerContext = { cwd: candidateDirectory, configDirectory, endpoint, timeoutMs: 30_000 };
+    if (syntheticBinding !== undefined) {
+      dockerContext.synthetic = { repo, digest: syntheticBinding, token: randomUUID(), lost: false };
+    }
     const version = parseJson(await runDocker(['version', '--format', '{{json .}}'], dockerContext), 'DOCKER_METADATA_INVALID');
     if (!version || typeof version !== 'object' || Array.isArray(version) || !version.Server) reject('DOCKER_UNAVAILABLE');
     const info = parseJson(await runDocker(['info', '--format', '{{json .}}'], dockerContext), 'DOCKER_METADATA_INVALID');
@@ -202,7 +248,12 @@ export async function buildCandidateImages(input) {
       || !expectedArch.includes(info.Architecture)) reject('DOCKER_PLATFORM_MISMATCH');
     await inspectJson(['image', 'inspect', selectedPlan.bases.javaRuntime.reference], dockerContext, selectedPlatform, selectedPlan.bases.javaRuntime.imageId);
     const contexts = await prepareContext({ ...plan, platforms: [selectedPlan] }, repo, artifacts, candidateDirectory);
-    const records = await buildOnePlatform(selectedPlan, contexts.get(selectedPlatform), candidateDirectory, dockerContext);
+    let records;
+    try {
+      records = await buildOnePlatform(selectedPlan, contexts.get(selectedPlatform), candidateDirectory, dockerContext);
+    } finally {
+      if (dockerContext.synthetic) await removeSyntheticImage(dockerContext, selectedPlan);
+    }
     let currentPlan;
     try { currentPlan = await prepareImageBuild({ repoRoot, artifactRoot, descriptor }); }
     catch { reject('BUILD_INPUT_CHANGED'); }

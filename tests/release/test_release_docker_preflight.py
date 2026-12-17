@@ -552,6 +552,94 @@ elif "compose" in args:
         self.addCleanup(server.shutdown)
         return f"unix://{api_path}", version, info
 
+    def test_two_synthetic_installs_through_real_node_entry(self):
+        from scripts.checks.release.source import (
+            check_synthetic_release_lifecycle as runtime,
+            release_installation_checks as installation,
+            release_test_artifact_builder as artifacts,
+        )
+        from tests.release.synthetic_candidate_fixture import prepare
+
+        endpoint, _, _ = self._podman_http_server()
+        fixture, env, inputs = prepare(self.root, endpoint)
+        with patch.object(runtime, "_require_supported_host"):
+            binding = runtime._binding(env)
+        with patch.object(artifacts, "build_local_inputs", return_value=inputs):
+            evidence = artifacts.produce_candidates(fixture, self.root, env, binding)
+        result = installation.execute_lifecycle(
+            self.root, evidence, binding, env, fixture_root=fixture
+        )
+        self.assertEqual(result["lifecycleChecks"], 16)
+        images = ["sha256:" + row["sha256"] for row in inputs["producer"]["datasets"]]
+        self.assertEqual((self.root / "events").read_text().splitlines(), [
+            "build " + images[0], "remove " + images[0], "build " + images[1], "remove " + images[1],
+            "load " + images[0], "clean 11",
+            "load " + images[1], "clean 11",
+        ])
+        for generation, target, row in zip(result["generations"], evidence["releaseCandidates"],
+                                           inputs["producer"]["datasets"], strict=True):
+            self.assertEqual(generation["target"]["candidateSha256"], target["candidateSha256"])
+            self.assertEqual(generation["target"]["buildIdentity"]["sourceCommit"], evidence["sourceCommit"])
+            self.assertTrue(generation["cleanup"]["settled"])
+            api = generation["phases"][1]["facts"]["apiIdentity"]
+            self.assertEqual(api["datasetVersion"], row["datasetVersion"])
+            self.assertEqual(api["publishedDataset"]["sha256"], row["sha256"])
+
+        # 用同版合成候选走正式请求的字节冻结、原 Node 入口及后复核。
+        from scripts.checks.release.candidate import check_candidate_installation_lifecycle as actual
+        from scripts.verification.execution.check_runner import (
+            VERIFY_CHILD_INPUT_SCHEMA, resolve_child_check, snapshot_check_inputs,
+        )
+
+        request_file = self.root / "request.json"
+        request_file.write_text(json.dumps({
+            "target": evidence["releaseCandidates"][1], "podmanBindingSha256": binding.digest,
+        }))
+        env[actual.REQUEST_ENV] = str(request_file)
+        check_id = "eng.release.candidate-runtime"
+        with patch.dict(os.environ, {actual.REQUEST_ENV: str(request_file)}):
+            snapshot = snapshot_check_inputs(fixture, resolve_child_check(fixture, check_id))
+            report = actual.run_consumer(fixture, {"schema_version": VERIFY_CHILD_INPUT_SCHEMA,
+                "check_id":check_id, "run_id":"12345678-1234-4234-8234-123456789012",
+                "snapshot":snapshot}, env)
+        self.assertEqual(report["status"], "PASS")
+        self.assertEqual(report["checks_run"], 8)
+        self.assertEqual(report["request_sha256"], hashlib.sha256(request_file.read_bytes()).hexdigest())
+        self.assertEqual(report["runtime"]["target"], result["generations"][1]["target"])
+        self.assertEqual((self.root / "events").read_text().splitlines()[-2:], ["load " + images[1], "clean 11"])
+
+    def test_failed_synthetic_build_requires_precise_image_cleanup(self):
+        from scripts.checks.release.source import (
+            check_synthetic_release_lifecycle as runtime,
+            release_test_artifact_builder as artifacts,
+        )
+        from tests.release.synthetic_candidate_fixture import prepare
+
+        endpoint, _, _ = self._podman_http_server()
+        fixture, env, inputs = prepare(self.root, endpoint)
+        with patch.object(runtime, "_require_supported_host"):
+            binding = runtime._binding(env)
+        host = self.root / "host.json"
+        config = json.loads(host.read_bytes())
+        events = self.root / "events"
+        image = self.root / "built.json"
+        for fault in ("save", "foreign", "residue"):
+            with self.subTest(fault=fault):
+                scratch = self.root / fault
+                scratch.mkdir()
+                (scratch / "artifacts").mkdir()
+                shutil.copytree(self.root / "producer-output", scratch / "producer-output")
+                host.write_text(json.dumps({**config, "fault":fault}))
+                events.write_text("")
+                with (patch.object(artifacts, "build_local_inputs", return_value={
+                    **inputs, "artifact_root":scratch / "artifacts"
+                }), self.assertRaisesRegex(runtime.ConsumerError, "release-command-failed")):
+                    artifacts.produce_candidates(fixture, scratch, env, binding)
+                commands = [line.split()[0] for line in events.read_text().splitlines()]
+                self.assertEqual(commands, ["build"] if fault == "foreign" else ["build", "remove"])
+                self.assertEqual(image.exists(), fault != "save")
+                image.unlink(missing_ok=True)
+
     def test_candidate_binding_checks_real_socket_and_native_store_across_languages(self):
         endpoint, version, info = self._podman_http_server()
         bind = preflight_module.candidate_podman_binding

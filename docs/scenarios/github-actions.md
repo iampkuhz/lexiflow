@@ -189,11 +189,11 @@ job timeout 是单次执行上限，不是任务估时或逐次累积的发布�
 
 ## 1.5. 真实单容器候选验收
 
-`eng.release.candidate-runtime` 消费 `LEXIFLOW_CANDIDATE_RUNTIME_REQUEST` 指向的严格请求：仅 `target`，含 `candidateDirectory` 与 `candidateSha256`。固定请求由本机工作流生成，路径按干净正式软件版本派生为 `tmp/quality/release-workflow/<softwareVersion>/candidate-runtime-request.json`，不接受任意 handoff。既有版本的原始交接文件不移动、不覆盖、不删除；同版本残留仍失败关闭。
+`eng.release.candidate-runtime` 消费 `LEXIFLOW_CANDIDATE_RUNTIME_REQUEST` 指向的严格请求。请求只含 `target` 和 `podmanBindingSha256`。前者包含 `candidateDirectory` 与 `candidateSha256`，后者绑定构建时核实的 Podman socket、引擎与存储。验证时显式传入同一 `LEXIFLOW_RELEASE_ARM64_DOCKER_HOST`。固定请求由本机工作流生成，路径按干净正式软件版本派生为 `tmp/quality/release-workflow/<softwareVersion>/candidate-runtime-request.json`，不接受任意 handoff。既有版本的原始交接文件不移动、不覆盖、不删除；同版本残留仍失败关闭。
 
 目标候选必须与干净源码完整身份一致。Check 在 Apple Silicon macOS + Podman 以唯一归属名字/卷和固定 loopback 18082运行单镜像；证明初始化、精确软件/协议/资料及扩展身份、单容器、同卷停止重启、初始化中断恢复、不兼容卷拒绝、关键组件异常与精确清理。没有真实故障观测、事实不完整或清理不确定不能 PASS。正式18080与开发18081不因此被停止；公开发行后另从真实渠道在正式端口安装及 Chrome for Testing 试跑，不把候选18082结果冒充该安装。
 
-合成两代资料通过现有 `eng.release.lifecycle-runtime` 验证构建与运行机制，资料不具备正式再分发资格，不能替代真实资料候选。API端口冲突、名字冲突、镜像不可用或未知资源均清晰失败，不自动接管、删除或放宽超时。
+合成两代资料通过现有 `eng.release.lifecycle-runtime` 验证构建与运行机制。两代从首次预检到清理使用同一绑定，按各自候选摘要和资料版本逐代核验。合成资料不具备正式再分发资格，不能替代真实资料候选。API端口冲突、名字冲突、镜像不可用或未知资源均清晰失败，不自动接管、删除或放宽超时。
 
 ## 1.6. 联合消费候选与既有验收
 

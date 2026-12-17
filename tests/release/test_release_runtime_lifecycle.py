@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -17,6 +18,7 @@ from ops.release.integrity.candidate_runtime_result_contract import (
 from scripts.checks.release.source import release_installation_checks as lifecycle
 from scripts.checks.release.source.check_synthetic_release_lifecycle import (
     ConsumerError,
+    PinnedEngine,
 )
 
 
@@ -85,6 +87,17 @@ def valid_result(
 
 
 class TestReleaseRuntimeLifecycle(unittest.TestCase):
+    def setUp(self):
+        self.binding = PinnedEngine(
+            SimpleNamespace(endpoint="unix:///tmp/private.sock"), "e" * 64
+        )
+        self.native = self.enterContext(
+            patch(
+                "ops.release.host_resources.release_docker_preflight.candidate_podman_binding",
+                return_value=self.binding.digest,
+            )
+        )
+
     def _setup(self, root: Path):
         scratch = root / "scratch"
         scratch.mkdir()
@@ -99,7 +112,15 @@ class TestReleaseRuntimeLifecycle(unittest.TestCase):
         for index, data in enumerate((b"generation-one", b"generation-two")):
             directory = parent / f"candidate-{index}"
             directory.mkdir()
-            marker = {"kind": "lexiflow-release-candidate", "sourceCommit": "a" * 40}
+            identity = valid_result("a" * 64, "b" * 64)["target"]["buildIdentity"]
+            marker = {
+                "kind": "lexiflow-release-candidate",
+                "sourceCommit": "a" * 40,
+                "softwareVersion": identity["softwareVersion"],
+                "buildIdentity": identity,
+                "manifestSha256": "d" * 64,
+                "generation": index,
+            }
             payload = json.dumps(marker).encode()
             (directory / "candidate.json").write_bytes(payload)
             candidates.append(
@@ -146,9 +167,9 @@ class TestReleaseRuntimeLifecycle(unittest.TestCase):
                 result = lifecycle.execute_lifecycle(
                     scratch,
                     evidence,
-                    SimpleNamespace(endpoint="unix:///tmp/private.sock"),
+                    self.binding,
                     {
-                        "PATH": "/usr/bin",
+                        "PATH": os.environ["PATH"],
                         "HOME": str(root),
                         "XDG_CONFIG_HOME": "/private/secret",
                         "PRIVATE_TOKEN": "never-forward",
@@ -157,16 +178,28 @@ class TestReleaseRuntimeLifecycle(unittest.TestCase):
                 )
             self.assertEqual(len(result["generations"]), 2)
             self.assertEqual(result["lifecycleChecks"], 16)
+            self.assertNotIn(self.binding.endpoint, json.dumps(result))
             for call in run.call_args_list:
+                self.assertEqual(
+                    call.args[2]["LEXIFLOW_RELEASE_ARM64_DOCKER_HOST"],
+                    self.binding.endpoint,
+                )
                 self.assertEqual(call.args[2]["HOME"], str(root.resolve()))
                 self.assertEqual(
                     set(call.args[2]),
-                    {"PATH", "HOME", "LC_ALL", "LANG", "TZ", "DOCKER_HOST"},
+                    {
+                        "PATH",
+                        "HOME",
+                        "LC_ALL",
+                        "LANG",
+                        "TZ",
+                        "LEXIFLOW_RELEASE_ARM64_DOCKER_HOST",
+                    },
                 )
                 self.assertNotIn("PRIVATE_TOKEN", call.args[2])
                 self.assertNotIn("XDG_CONFIG_HOME", call.args[2])
                 self.assertEqual(
-                    Path(call.args[0][1]),
+                    call.args[1] / call.args[0][1],
                     fixture
                     / "ops/podman/candidates/check-podman-candidate-lifecycle.mjs",
                 )
@@ -180,8 +213,6 @@ class TestReleaseRuntimeLifecycle(unittest.TestCase):
         "scripts.checks.release.source.check_synthetic_release_lifecycle._run_bounded"
     )
     def test_safe_child_environment_uses_os_account_home(self, run, _preflight):
-        import os
-
         from scripts.verification.execution.check_runner import build_child_environment
 
         with tempfile.TemporaryDirectory() as temp:
@@ -203,7 +234,7 @@ class TestReleaseRuntimeLifecycle(unittest.TestCase):
             with patch.dict(
                 os.environ,
                 {
-                    "PATH": "/usr/bin",
+                    "PATH": os.environ["PATH"],
                     "HOME": str(root / "untrusted-home"),
                     "USER": "untrusted-user",
                     "PRIVATE_TOKEN": "never-forward",
@@ -220,7 +251,7 @@ class TestReleaseRuntimeLifecycle(unittest.TestCase):
                 result = lifecycle.execute_lifecycle(
                     scratch,
                     evidence,
-                    SimpleNamespace(endpoint="unix:///tmp/private.sock"),
+                    self.binding,
                     child,
                     fixture_root=fixture,
                 )
@@ -230,7 +261,14 @@ class TestReleaseRuntimeLifecycle(unittest.TestCase):
                 self.assertEqual(call.args[2]["HOME"], str(root))
                 self.assertEqual(
                     set(call.args[2]),
-                    {"PATH", "HOME", "LC_ALL", "LANG", "TZ", "DOCKER_HOST"},
+                    {
+                        "PATH",
+                        "HOME",
+                        "LC_ALL",
+                        "LANG",
+                        "TZ",
+                        "LEXIFLOW_RELEASE_ARM64_DOCKER_HOST",
+                    },
                 )
 
     def test_invalid_host_home_is_rejected(self):
@@ -250,8 +288,8 @@ class TestReleaseRuntimeLifecycle(unittest.TestCase):
                     lifecycle.execute_lifecycle(
                         local_scratch,
                         evidence,
-                        SimpleNamespace(endpoint="unix:///tmp/private.sock"),
-                        {"PATH": "/usr/bin", "HOME": home},
+                        self.binding,
+                        {"PATH": os.environ["PATH"], "HOME": home},
                         fixture_root=fixture,
                     )
 
@@ -267,7 +305,7 @@ class TestReleaseRuntimeLifecycle(unittest.TestCase):
                     lifecycle.execute_lifecycle(
                         scratch,
                         evidence,
-                        SimpleNamespace(endpoint="unix:///tmp/private.sock"),
+                        self.binding,
                         {"HOME": temp},
                         fixture_root=fixture,
                     )
@@ -291,8 +329,8 @@ class TestReleaseRuntimeLifecycle(unittest.TestCase):
                 lifecycle.execute_lifecycle(
                     scratch,
                     evidence,
-                    SimpleNamespace(endpoint="unix:///tmp/private.sock"),
-                    {"PATH": "/usr/bin", "HOME": str(Path.home())},
+                    self.binding,
+                    {"PATH": os.environ["PATH"], "HOME": str(Path.home())},
                     fixture_root=fixture,
                 )
 
@@ -317,8 +355,8 @@ class TestReleaseRuntimeLifecycle(unittest.TestCase):
                 lifecycle.execute_lifecycle(
                     scratch,
                     evidence,
-                    SimpleNamespace(endpoint="unix:///tmp/private.sock"),
-                    {"PATH": "/usr/bin", "HOME": str(Path.home())},
+                    self.binding,
+                    {"PATH": os.environ["PATH"], "HOME": str(Path.home())},
                     fixture_root=fixture,
                 )
 
@@ -346,10 +384,101 @@ class TestReleaseRuntimeLifecycle(unittest.TestCase):
                 lifecycle.execute_lifecycle(
                     scratch,
                     evidence,
-                    SimpleNamespace(endpoint="unix:///tmp/private.sock"),
-                    {"PATH": "/usr/bin", "HOME": str(Path.home())},
+                    self.binding,
+                    {"PATH": os.environ["PATH"], "HOME": str(Path.home())},
                     fixture_root=fixture,
                 )
+
+    def test_failure_after_first_generation_retains_safe_phase_and_cleanup(self):
+        with tempfile.TemporaryDirectory() as temp:
+            scratch, fixture, evidence = self._setup(Path(temp))
+            first = valid_result(
+                evidence["releaseCandidates"][0]["candidateSha256"],
+                evidence["datasetRecords"][0]["sha256"],
+            )
+            failed = {
+                "schemaVersion": first["schemaVersion"],
+                "status": "FAIL",
+                "phases": [{"id": "interrupted-init-retry", "status": "FAIL"}],
+                "failure": {
+                    "code": "INITIALIZATION_INTERRUPT_FAILED",
+                    "detail": "/private/secret",
+                },
+                "cleanup": {"status": "BLOCKED", "settled": False},
+            }
+            with (
+                patch(
+                    "ops.release.host_resources.release_docker_preflight.recheck",
+                    return_value=SimpleNamespace(status="PASS"),
+                ),
+                patch(
+                    "scripts.checks.release.source.check_synthetic_release_lifecycle._run_bounded",
+                    side_effect=[
+                        (json.dumps(row).encode(), b"") for row in [first, failed]
+                    ],
+                ),
+                self.assertRaises(ConsumerError) as raised,
+            ):
+                lifecycle.execute_lifecycle(
+                    scratch, evidence, self.binding, os.environ, fixture_root=fixture
+                )
+            records = raised.exception.generations
+            self.assertEqual(records[0]["cleanup"], "PASS")
+            self.assertEqual(
+                records[1],
+                {
+                    "generation": 2,
+                    "status": "FAIL",
+                    "phase": "interrupted-init-retry",
+                    "code": "INITIALIZATION_INTERRUPT_FAILED",
+                    "cleanup": "BLOCKED",
+                },
+            )
+            self.assertNotIn("secret", json.dumps(records))
+
+    def test_never_rebinds_after_child_or_between_generations(self):
+        for stable_reads in (0, 1, 2, 3):
+            with (
+                self.subTest(stable_reads=stable_reads),
+                tempfile.TemporaryDirectory() as temp,
+            ):
+                scratch, fixture, evidence = self._setup(Path(temp))
+                replies = [
+                    valid_result(
+                        target["candidateSha256"], row["sha256"], row["version"]
+                    )
+                    for target, row in zip(
+                        evidence["releaseCandidates"],
+                        evidence["datasetRecords"],
+                        strict=True,
+                    )
+                ]
+                self.native.side_effect = [self.binding.digest] * stable_reads + [
+                    "a" * 64
+                ]
+                with (
+                    patch(
+                        "ops.release.host_resources.release_docker_preflight.recheck",
+                        return_value=SimpleNamespace(status="PASS"),
+                    ),
+                    patch(
+                        "scripts.checks.release.source.check_synthetic_release_lifecycle._run_bounded",
+                        side_effect=[
+                            (json.dumps(row).encode(), b"") for row in replies
+                        ],
+                    ) as child,
+                    self.assertRaisesRegex(
+                        ConsumerError, "candidate-runtime-binding-invalid"
+                    ),
+                ):
+                    lifecycle.execute_lifecycle(
+                        scratch,
+                        evidence,
+                        self.binding,
+                        {**os.environ, "podmanBindingSha256": "a" * 64},
+                        fixture_root=fixture,
+                    )
+                self.assertEqual(child.call_count, (stable_reads + 1) // 2)
 
     def test_candidate_source_identity_mismatch_is_rejected_before_execution(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -361,8 +490,8 @@ class TestReleaseRuntimeLifecycle(unittest.TestCase):
                 lifecycle.execute_lifecycle(
                     scratch,
                     evidence,
-                    SimpleNamespace(endpoint="unix:///tmp/private.sock"),
-                    {"PATH": "/usr/bin", "HOME": str(Path.home())},
+                    self.binding,
+                    {"PATH": os.environ["PATH"], "HOME": str(Path.home())},
                     fixture_root=fixture,
                 )
 

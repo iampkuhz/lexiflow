@@ -175,7 +175,7 @@ class TestSyntheticBuilderContract(unittest.TestCase):
         script = r"""
 import { validateSyntheticInput, syntheticDescriptor } from './ops/release/test_tools/build-synthetic-release-candidates.mjs';
 const rows = ['a','b'].map((letter,index) => ({file:`dataset-${letter}.zip`,bytes:3,sha256:String(index+1).repeat(64),datasetVersion:index+1,preparationPolicy:'lexiflow.deterministic-preparation.priority-v2'}));
-const request = {scratchDirectory:'/tmp/synthetic',endpoint:'unix:///tmp/private.sock',datasets:rows};
+const request = {scratchDirectory:'/tmp/synthetic',endpoint:'unix:///tmp/private.sock',podmanBindingSha256:'a'.repeat(64),datasets:rows};
 validateSyntheticInput(request);
 let duplicateRejected=false; try { validateSyntheticInput({...request,datasets:[rows[0],{...rows[1],datasetVersion:rows[0].datasetVersion}]}); } catch { duplicateRejected=true; }
 const descriptor=syntheticDescriptor({softwareVersion:'1.2.3',sourceCommit:'f'.repeat(40)},[],[],rows[0],'e'.repeat(64));
@@ -313,7 +313,8 @@ class TestFixedSyntheticBridge(unittest.TestCase):
                 "artifact_root": scratch / "artifacts",
                 "producer": {"datasets": rows},
             }
-            binding = SimpleNamespace(endpoint="unix:///synthetic.sock")
+            from scripts.checks.release.source.check_synthetic_release_lifecycle import PinnedEngine
+            binding = PinnedEngine(SimpleNamespace(endpoint="unix:///synthetic.sock"), "b" * 64)
 
             def bridge(argv, cwd, env, timeout, *, input_stream):
                 self.assertEqual(
@@ -331,6 +332,7 @@ class TestFixedSyntheticBridge(unittest.TestCase):
                     {
                         "scratchDirectory": str(scratch),
                         "endpoint": binding.endpoint,
+                        "podmanBindingSha256": binding.digest,
                         "datasets": rows,
                     },
                 )
@@ -375,6 +377,8 @@ class TestFixedSyntheticBridge(unittest.TestCase):
 
             with (
                 patch.object(artifacts, "build_local_inputs", return_value=built),
+                patch("ops.release.host_resources.release_docker_preflight.candidate_podman_binding",
+                      return_value=binding.digest),
                 patch.object(
                     artifacts, "_source_identity", return_value=("2.0.0", "a" * 40)
                 ),

@@ -5,10 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import re
-import shutil
 import sys
-import tempfile
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -26,34 +23,16 @@ from scripts.verification.execution.check_runner import (
     fingerprint_json,
 )
 
-from ops.release.integrity.candidate_runtime_result_contract import (
-    PHASE_IDS,
-    RuntimeContractError,
-    validate_runtime_result,
-)
+from ops.release.integrity.candidate_runtime_result_contract import PHASE_IDS
+from scripts.checks.release.source import candidate_runtime
 
 REQUEST_ENV = "LEXIFLOW_CANDIDATE_RUNTIME_REQUEST"
-ENDPOINT_ENV = "LEXIFLOW_RELEASE_ARM64_DOCKER_HOST"
+ENDPOINT_ENV = candidate_runtime.ENDPOINT_ENV
 ConsumerError = process_runtime.ConsumerError
-
-
-def _json(raw: bytes) -> Any:
-    try:
-        return json.loads(
-            raw.decode("utf-8"),
-            object_pairs_hook=process_runtime._pairs,
-            parse_constant=process_runtime._reject_constant,
-        )
-    except (ValueError, UnicodeDecodeError):
-        raise ConsumerError("FAIL", "candidate-runtime-json-invalid") from None
 
 
 def _equal(left: Any, right: Any) -> bool:
     return fingerprint_json(left) == fingerprint_json(right)
-
-
-def _sha(value: Any) -> bool:
-    return isinstance(value, str) and bool(re.fullmatch(r"[a-f0-9]{64}", value))
 
 
 def _read_request(environ: Mapping[str, str]) -> tuple[dict[str, Any], str]:
@@ -64,24 +43,10 @@ def _read_request(environ: Mapping[str, str]) -> tuple[dict[str, Any], str]:
         raw = read_candidate_request_bytes(locator)
     except (OSError, ValueError):
         raise ConsumerError("FAIL", "candidate-runtime-request-invalid") from None
-    request = _json(raw)
-    if (
-        not isinstance(request, dict)
-        or set(request) != {"target", "podmanBindingSha256"}
-        or not _sha(request["podmanBindingSha256"])
-        or len(raw) > MAX_REQUEST_BYTES
-    ):
+    if len(raw) > MAX_REQUEST_BYTES:
         raise ConsumerError("FAIL", "candidate-runtime-request-invalid")
-    value = request["target"]
-    if (
-        not isinstance(value, dict)
-        or set(value) != {"candidateDirectory", "candidateSha256"}
-        or not isinstance(value["candidateDirectory"], str)
-        or not Path(value["candidateDirectory"]).is_absolute()
-        or any(ord(char) < 32 for char in value["candidateDirectory"])
-        or not _sha(value["candidateSha256"])
-    ):
-        raise ConsumerError("FAIL", "candidate-runtime-request-invalid")
+    request = candidate_runtime.decode_json(raw)
+    candidate_runtime.validate_request(request)
     return request, hashlib.sha256(raw).hexdigest()
 
 
@@ -100,19 +65,6 @@ def _check_snapshot(root: Path, envelope: Mapping[str, Any]) -> None:
         raise ConsumerError("FAIL", reason) from None
 
 
-def _validate_result(value: Any, request: Mapping[str, Any]) -> None:
-    """核验共享完整事实，再独立绑定本次原始请求的候选摘要。"""
-    try:
-        validate_runtime_result(value)
-    except RuntimeContractError as exc:
-        raise ConsumerError("FAIL", str(exc)) from None
-    if (
-        value["status"] == "PASS"
-        and value["target"]["candidateSha256"] != request["target"]["candidateSha256"]
-    ):
-        raise ConsumerError("FAIL", "candidate-runtime-binding-invalid")
-
-
 def run_consumer(
     root: Path, envelope: Mapping[str, Any], environ: Mapping[str, str]
 ) -> dict[str, Any]:
@@ -126,31 +78,13 @@ def run_consumer(
     ]
     if frozen != [request_sha]:
         raise ConsumerError("FAIL", "candidate-runtime-request-drift")
-    if not environ.get(ENDPOINT_ENV):
-        raise ConsumerError("BLOCKED", "candidate-runtime-endpoint-unavailable")
-    # 只传已声明的私有端点。Node 每次调用都从原生 API 重验请求中的绑定。
     env = {
         key: environ[key]
         for key in ("PATH", "LANG", "LC_ALL", "TMPDIR", ENDPOINT_ENV)
         if key in environ
     }
-    # Node 只调用固定的 python3，必须与内核冻结的解释器为同一文件。
-    python = shutil.which("python3", path=env.get("PATH", ""))
-    if not python or not os.path.samefile(python, sys.executable):
-        raise ConsumerError("BLOCKED", "candidate-runtime-python-mismatch")
     env["HOME"] = str(Path.home())
-    with tempfile.TemporaryFile() as stream:
-        stream.write(json.dumps(request, separators=(",", ":")).encode())
-        stream.seek(0)
-        stdout, _stderr = process_runtime._run_bounded(
-            ["node", "ops/podman/candidates/check-podman-candidate-lifecycle.mjs"],
-            root,
-            env,
-            2100,
-            input_stream=stream,
-        )
-    result = _json(stdout)
-    _validate_result(result, request)
+    result = candidate_runtime.run_candidate(root, request, env, 2100)
     _check_snapshot(root, envelope)
     after, after_sha = _read_request(environ)
     if request_sha != after_sha or not _equal(request, after):

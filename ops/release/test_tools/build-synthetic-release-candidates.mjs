@@ -20,11 +20,12 @@ const within = (root, file) => { const relative = path.relative(root, file);
   return relative !== '' && relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative); };
 
 export function validateSyntheticInput(input) {
-  if (!exact(input, ['scratchDirectory', 'endpoint', 'datasets'])
+  if (!exact(input, ['scratchDirectory', 'endpoint', 'podmanBindingSha256', 'datasets'])
     || typeof input.scratchDirectory !== 'string' || !path.isAbsolute(input.scratchDirectory)
     || path.resolve(input.scratchDirectory) !== input.scratchDirectory
     || /[\u0000-\u001f\u007f]/.test(input.scratchDirectory)
     || typeof input.endpoint !== 'string' || !/^unix:\/\/\/[^\s?#\u0000-\u001f\u007f]+$/.test(input.endpoint)
+    || typeof input.podmanBindingSha256 !== 'string' || !HEX.test(input.podmanBindingSha256)
     || !Array.isArray(input.datasets) || input.datasets.length !== 2) fail();
   for (const [i, row] of input.datasets.entries()) {
     if (!exact(row, ['file', 'bytes', 'sha256', 'datasetVersion', 'preparationPolicy'])
@@ -141,7 +142,7 @@ export async function assembleSyntheticCandidates(raw) {
         softwareVersion: identity.softwareVersion, sourceCommit: identity.sourceCommit,
         jar: { path: 'api.jar', ...fact(jar) }, apiContract: 'caption-hints.v5', sqlVersion: sqlSha,
         dataset: { path: datasetPath, bytes: row.bytes, sha256: row.sha256, ...selected },
-        notices: noticeRecords.map(({ path: noticePath, bytes, sha256 }) => ({ path: noticePath, bytes, sha256 })) } });
+        notices: noticeRecords.map(({ path: noticePath, bytes, sha256 }) => ({ path: noticePath, bytes, sha256 })) } }, input.podmanBindingSha256);
     const imageSha = sha(await bytes(path.join(image.candidateDirectory, 'candidate.json'), 2_000_000));
     const records = [...baseRecords, extensionRecord, { role: 'runtime-image', platform: 'linux/arm64',
       licenseIds: ['lexiflow', 'api-runtime'] }];

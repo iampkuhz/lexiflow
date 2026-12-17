@@ -14,6 +14,7 @@ from pathlib import Path
 
 from scripts.checks.release.source.check_synthetic_release_lifecycle import (
     ConsumerError,
+    PinnedEngine,
 )
 
 
@@ -334,12 +335,12 @@ def _source_identity(repo: Path, env: Mapping[str, str]) -> tuple[str, str]:
 
 
 def produce_candidates(
-    repo: Path, scratch: Path, env: Mapping[str, str], binding: object
+    repo: Path, scratch: Path, env: Mapping[str, str], binding: PinnedEngine
 ) -> dict[str, object]:
     """单次匿名 stdin 桥事务产生真实镜像与两代候选。"""
     import tempfile
 
-    from ops.release.host_resources import release_docker_preflight
+    from scripts.checks.release.source import candidate_runtime
     from scripts.checks.release.source.check_synthetic_release_lifecycle import (
         _pairs,
         _reject_constant,
@@ -369,13 +370,13 @@ def produce_candidates(
         data = _read_regular(source, maximum)
         with (Path(inputs["artifact_root"]) / name).open("xb") as output:
             output.write(data)
-    check = release_docker_preflight.recheck(binding)
-    if check.status != "PASS":
-        raise ConsumerError("FAIL", "release-docker-binding-changed")
+    binding.recheck()
+    candidate_runtime.check_binding(binding.endpoint, binding.digest)
     rows = inputs["producer"]["datasets"]
     request = {
         "scratchDirectory": str(scratch),
         "endpoint": binding.endpoint,
+        "podmanBindingSha256": binding.digest,
         "datasets": rows,
     }
     with tempfile.TemporaryFile() as stream:
@@ -383,19 +384,23 @@ def produce_candidates(
             json.dumps(request, separators=(",", ":"), ensure_ascii=False).encode()
         )
         stream.seek(0)
-        stdout, _ = _run_bounded(
-            [
-                "node",
-                str(
-                    repo
-                    / "ops/release/test_tools/build-synthetic-release-candidates.mjs"
-                ),
-            ],
-            repo,
-            pipeline_env,
-            3600,
-            input_stream=stream,
-        )
+        try:
+            stdout, _ = _run_bounded(
+                [
+                    "node",
+                    str(
+                        repo
+                        / "ops/release/test_tools/build-synthetic-release-candidates.mjs"
+                    ),
+                ],
+                repo,
+                pipeline_env,
+                3600,
+                input_stream=stream,
+            )
+        finally:
+            binding.recheck()
+            candidate_runtime.check_binding(binding.endpoint, binding.digest)
     try:
         result = json.loads(
             stdout, object_pairs_hook=_pairs, parse_constant=_reject_constant
