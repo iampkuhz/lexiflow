@@ -631,6 +631,30 @@ workstreams:
         required_check_ids:
         - eng.repository.docs
         depends_on: []
+      - id: LF-TSK-QLT-2582
+        title: 核实 Podman 6.2.1 远程端口与重名冲突的完整诊断
+        priority: P1
+        task_version: 1
+        change_version: 1.0.0
+        task_source: planning/workstreams.yaml
+        requirement_ids: [LF-REQ-009]
+        discovered_from: LF-TSK-QLT-2581
+        estimated_minutes: 30
+        kind: implementation
+        lifecycle_state: READY
+        allowed_files:
+        - ops/podman/candidates/single-runtime-candidate.mjs
+        - ops/podman/tests/candidate-routing.test.mjs
+        - planning/workstreams.yaml
+        forbidden_files: [secrets/**, .local/**, data/**, .env, backend/product/**, extension/**]
+        deliverable: 远程冲突诊断判定及双引擎回归。
+        acceptance_criteria:
+        - 保留已证的 125 端口冲突，仅对指定 TCP 地址和端口接受 gvproxy 的 126 完整诊断。重名必须是同一容器的已知 125 诊断。
+        - 错误端口、协议、退出码或拼接杂错均不得通过。前后复查占用者身份、运行态与映射，保留被拒容器的归属与状态检查。
+        acceptance_evidence: [双引擎合成回放、开发报告和整体验收。]
+        validation_command: node --test ops/podman/tests/candidate-routing.test.mjs
+        required_check_ids: [eng.release.docker-contract, eng.repository.planning]
+        depends_on: []
       - id: LF-TSK-QLT-2581
         title: 正式候选验收锁定私有构建的隔离 Podman 引擎
         priority: P1

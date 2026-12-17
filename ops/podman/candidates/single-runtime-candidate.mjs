@@ -286,6 +286,9 @@ function checkPortHolder(logDir,name,id,token) {
   if(!binding.ok||binding.stdout.trim()!=='127.0.0.1:18082')fail('PORT_BINDING_UNPROVEN');
 }
 function isPortConflict(result) {
+  // Podman 6.2.1 remote 将 gvproxy 的换行转义在引号内，外层另有一个 LF。
+  if(result.status===126)
+    return result.stderr==='Error: something went wrong with the request: "proxy already running for tcp on 127.0.0.1:18082\\n"\n';
   const message=/^Error: (?:(?:unable|failed) to start container "[a-f0-9]{64}": )?([\s\S]+)$/.exec(result.stderr.trim())?.[1];
   if(result.status!==125||!message)return false;
   // 远程引擎可能由 rootlessport、Podman 自身或 pasta 报告绑定失败。
@@ -316,6 +319,15 @@ function reservePortFailure(logDir,image,token,containers) {
   }
   return true;
 }
+function isNameConflict(result,name,id) {
+  if(result.status!==125)return false;
+  const message=result.stderr.replace(/\n$/,'');
+  const reason=/^Error: (?:(?:error )?creating container storage: )?the container name "([^"]+)" is already in use by ("?)([a-f0-9]{64})\2\./.exec(message);
+  if(!reason||reason[1]!==name||reason[3]!==id)return false;
+  const suffix=message.slice(reason[0].length);
+  const reuse=' You have to remove that container to be able to reuse that name: that name is already in use';
+  return suffix===''||suffix===reuse||suffix===reuse+', or use --replace to instruct Podman to do so.';
+}
 function nameConflictFailure(logDir,name,image,token,containerNames) {
   containerAbsent(logDir,name);
   containerNames.push(name);
@@ -326,9 +338,7 @@ function nameConflictFailure(logDir,name,image,token,containerNames) {
   const before=ownedContainerId(logDir,name,token,id);
   if(!['configured','created'].includes(before.State?.Status))fail('COLLISION_CREATE_UNPROVEN');
   const result=cmd(logDir,'collision-run',['run',...args]);
-  const reason=/^Error: (?:(?:error )?creating container storage: )?the container name "([^"]+)" is already in use by ("?)([a-f0-9]{64})\2\.(?: You have to remove that container to be able to reuse that name[^\r\n]*)?$/.exec(result.stderr.trim());
-  if(result.status!==125||!reason||reason[1]!==name||reason[3]!==id)
-    fail('CONTAINER_NAME_CONFLICT_UNPROVEN');
+  if(!isNameConflict(result,name,id))fail('CONTAINER_NAME_CONFLICT_UNPROVEN');
   if(ownedContainerId(logDir,name,token,id).State?.Status!==before.State.Status)
     fail('COLLISION_CONTAINER_CHANGED');
   return true;

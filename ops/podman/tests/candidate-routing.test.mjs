@@ -185,7 +185,10 @@ function podman({images,containers,volumes}, state, args) {
       if(state.mode==='collision')return refusal('Error: remote service unavailable');
       if(state.mode==='collision-ok')return ok();
       if(state.mode==='quoted-id')return refusal(`Error: error creating container storage: the container name "${name}" is already in use by "${id}".`);
-      return refusal(`Error: creating container storage: the container name "${other}" is already in use by ${id}. You have to remove that container to be able to reuse that name: that name is already in use, or use --replace to instruct Podman to do so.`);
+      const reason=`Error: creating container storage: the container name "${other}" is already in use by ${id}. You have to remove that container to be able to reuse that name: that name is already in use`;
+      if(state.mode==='remote-name')return refusal(reason+'\n');
+      if(state.mode==='mixed-name')return refusal(reason+'; Error: remote service unavailable\n');
+      return refusal(reason+', or use --replace to instruct Podman to do so.');
     }
     const published=args.includes('127.0.0.1:18082:8080');
     if(name.endsWith('-port')){
@@ -194,6 +197,17 @@ function podman({images,containers,volumes}, state, args) {
       if(state.mode==='port-ok')return ok();
       if(!published||![...containers.values()].some(c=>c.Published&&c.State.Status==='running'))
         return refusal('Error: no target listener');
+      if(state.remotePort){
+        const holder=containers.get(name.slice(0,-5)+'-holder');
+        const rejected={Id:'f'.repeat(64),Image:image,Labels:labels(),State:{Status:'configured'}};
+        containers.set(name,rejected);
+        if(state.mode==='holder-stopped')holder.State.Status='exited';
+        if(state.mode==='holder-replaced')holder.Id='e'.repeat(64);
+        if(state.mode==='binding-lost')holder.Published=false;
+        if(state.mode==='reject-running')rejected.State.Status='running';
+        if(state.mode==='reject-foreign')rejected.Labels={};
+        return state.remotePort;
+      }
       if(state.mode==='pasta')return refusal("Error: pasta failed with exit code 1:\nFailed to bind port 18082 (Address already in use) for option '-t 127.0.0.1/18082-18082:8080-8080'");
       if(state.mode==='tcp4')return refusal('Error: cannot listen on the TCP port: listen tcp4 127.0.0.1:18082: bind: address already in use');
       const port=state.mode==='wrong-port'?18081:18082;
@@ -263,25 +277,83 @@ test('two engines: full lifecycle interrupts init, retries, cleans and repeats o
   }
 });
 
-for(const mode of ['collision','wrong-name','wrong-id','collision-ok','port','port-ok','wrong-port',
+for(const mode of ['collision','wrong-name','wrong-id','collision-ok','mixed-name','port','port-ok','wrong-port',
   'wrong-binding','port-exit','mixed-error'])test('conflict needs the reserved target: '+mode,async t=>{
   const f=await fixture(t);
   f.state.mode=mode;
   const out=await f.run();
   assert.equal(out.status,'FAIL',JSON.stringify(out.failure));
   assert.notEqual(out.phases[0].status,'PASS');
-  assert.deepEqual(f.state.events, ['collision','wrong-name','wrong-id','collision-ok'].includes(mode)
+  assert.deepEqual(f.state.events, ['collision','wrong-name','wrong-id','collision-ok','mixed-name'].includes(mode)
     || mode==='wrong-binding'?['collision']:['collision','port']);
   assert.equal(out.cleanup.settled,true);
   assert.deepEqual(f.isolated,f.initial);
 });
 
-for(const mode of ['pasta','tcp4','quoted-id'])test('remote conflict diagnostic: '+mode,async t=>{
+for(const mode of ['pasta','tcp4','quoted-id','remote-name'])test('remote conflict diagnostic: '+mode,async t=>{
   const f=await fixture(t);
   f.state.mode=mode;
   const out=await f.run();
   assert.equal(out.status,'PASS',JSON.stringify(out.failure));
   assert.deepEqual(f.isolated,f.initial);
+});
+
+// Podman 6.2.1 remote quotes a literal backslash and n, followed by a real line feed.
+const gvproxy='Error: something went wrong with the request: "proxy already running for tcp on 127.0.0.1:18082\\n"\n';
+test('gvproxy conflict requires both mappings on the same running holder',async t=>{
+  const f=await fixture(t);
+  f.state.remotePort={status:126,stderr:gvproxy};
+  const out=await f.run();
+  assert.equal(out.status,'PASS',JSON.stringify(out.failure));
+  const ports=f.calls.filter(c=>c.args[0]==='port').map(c=>c.args);
+  assert.equal(ports.length,2);
+  assert.deepEqual(ports[0],ports[1]);
+  assert.match(ports[0][1],/^[a-f0-9]{64}$/);
+  assert.equal(ports[0][2],'8080/tcp');
+  assert.equal(out.cleanup.settled,true);
+  assert.deepEqual(f.isolated,f.initial);
+});
+
+for(const [mode,stderr,status=126] of [
+  ['wrong-exit',gvproxy,125],['wrong-port',gvproxy.replace('18082','18081')],
+  ['wrong-host',gvproxy.replace('127.0.0.1','0.0.0.0')],['wrong-protocol',gvproxy.replace('tcp','udp')],
+  ['unescaped',gvproxy.replace('\\n','\n')],['missing-lf',gvproxy.trimEnd()],
+  ['unrelated','Error: remote service unavailable\n'],['mixed',gvproxy+'Error: remote service unavailable\n'],
+  ['mixed-inline',gvproxy.trimEnd()+'; Error: remote service unavailable\n'],
+])test('reject unproven gvproxy conflict: '+mode,async t=>{
+  const f=await fixture(t);
+  f.state.remotePort={status,stderr};
+  const out=await f.run();
+  assert.equal(out.status,'FAIL',JSON.stringify(out.failure));
+  assert.equal(out.failure.code,'PORT_CONFLICT_UNPROVEN');
+  assert.deepEqual(f.state.events,['collision','port']);
+  assert.equal(out.cleanup.settled,true);
+  assert.deepEqual(f.isolated,f.initial);
+});
+
+for(const remotePort of [
+  refusal('Error: rootlessport listen tcp 127.0.0.1:18082: bind: address already in use'),
+  {status:126,stderr:gvproxy},
+])for(const [mode,code] of [
+  ['holder-stopped','PORT_HOLDER_NOT_RUNNING'],['holder-replaced','CONTAINER_ID_UNPROVEN'],
+  ['binding-lost','PORT_BINDING_UNPROVEN'],['reject-running','PORT_CONFLICT_NOT_REJECTED'],
+])test(`port diagnostic ${remotePort.status} cannot override ${mode}`,async t=>{
+  const f=await fixture(t);
+  Object.assign(f.state,{mode,remotePort});
+  const out=await f.run();
+  assert.equal(out.status,'FAIL',JSON.stringify(out.failure));
+  assert.equal(out.failure.code,code);
+  assert.equal(out.cleanup.settled,true);
+  assert.deepEqual(f.isolated,f.initial);
+});
+
+test('retain a foreign container even after a matching gvproxy conflict',async t=>{
+  const f=await fixture(t);
+  Object.assign(f.state,{mode:'reject-foreign',remotePort:{status:126,stderr:gvproxy}});
+  const out=await f.run();
+  assert.equal(out.status,'BLOCKED');
+  assert.equal(out.cleanup.settled,false);
+  assert.deepEqual([...f.isolated.containers.values()].map(c=>c.Id),['f'.repeat(64)]);
 });
 
 for(const mode of ['late-kill','lost-marker','pending','changed-marker','wrong-exit'])
