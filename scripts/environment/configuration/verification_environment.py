@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib.util
 import os
 import shutil
+import stat
 import sys
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -97,7 +98,7 @@ def resolve_check_environment(
         elif name in explicit_requirements:
             variable, origin = explicit_requirements[name]
             value = source.get(variable, "")
-            if name != "candidate-runtime-request":
+            if name not in {"candidate-runtime-request", "release-arm64-docker-host"}:
                 value = value.strip()
             valid = bool(value)
             if name == "candidate-runtime-request":
@@ -140,3 +141,35 @@ def resolve_check_environment(
             "details": details,
         },
     )
+
+
+MAX_REQUEST_BYTES = 16_384
+
+
+def read_candidate_request_bytes(locator: str) -> bytes:
+    """冻结与执行共用有界无链接读取，私有路径和内容不进入检查报告。"""
+    file = Path(locator)
+    if not file.is_absolute() or any(ord(char) < 32 for char in locator):
+        raise ValueError("candidate-runtime-request-invalid")
+    try:
+        for item in [*reversed(file.parents), file]:
+            if item.is_symlink():
+                raise ValueError
+        descriptor = os.open(file, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(descriptor, "rb") as stream:
+            before = os.fstat(stream.fileno())
+            if not stat.S_ISREG(before.st_mode) or before.st_size > MAX_REQUEST_BYTES:
+                raise ValueError
+            raw = stream.read(MAX_REQUEST_BYTES + 1)
+            after = os.fstat(stream.fileno())
+            named = file.stat(follow_symlinks=False)
+        fields = ("st_dev", "st_ino", "st_size", "st_mtime_ns", "st_ctime_ns")
+        if len(raw) > MAX_REQUEST_BYTES or any(
+            getattr(before, key) != getattr(after, key)
+            or getattr(after, key) != getattr(named, key)
+            for key in fields
+        ):
+            raise ValueError
+    except (OSError, ValueError):
+        raise ValueError("candidate-runtime-request-invalid") from None
+    return raw

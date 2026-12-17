@@ -26,7 +26,10 @@ from scripts.acceptance.evidence.implementation_run_evidence import (
     ProducerError,
     producer_identity,
 )
-from scripts.acceptance.task_definition.task_acceptance_plan import verify_plan
+from scripts.acceptance.task_definition.task_acceptance_plan import (
+    verify_candidate_report,
+    verify_plan,
+)
 from scripts.verification import verify_frozen_inputs, verify_profiles
 
 _MAXIMUM_SUBMISSIONS = 16
@@ -336,12 +339,13 @@ def validate_batch(
         from scripts.verification import read_report
 
         try:
+            verify_candidate_report(submissions[index], report)
             source, descriptor = read_report(repo, report["run_id"])
             if descriptor != report["publication"] or source != {
                 key: value for key, value in report.items() if key != "publication"
             }:
                 raise ValueError("published source differs from executed profile")
-        except (ValueError, KeyError, OSError) as exc:
+        except (ValueError, KeyError, OSError, TypeError) as exc:
             freshness_errors[index] = ("validation-source-drift", str(exc))
             return False
         return True

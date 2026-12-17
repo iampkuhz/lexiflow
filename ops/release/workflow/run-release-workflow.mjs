@@ -18,7 +18,7 @@ import { validateRelativePath } from '../integrity/release-artifact-manifest.mjs
 import { runRunnerCommand } from '../runner/runner.mjs';
 import { runDocker } from '../build/release-build-process.mjs';
 import { resolveHostBinding } from '../host_resources/release-host-identity.mjs';
-import { resolveFormalInvocation, resolveReleaseExecutionEnvironment, releaseWorkflowDirectory, releaseGradleCacheEntries } from './release-execution-environment.mjs';
+import { resolveCandidatePodmanBinding, resolveFormalInvocation, resolveReleaseExecutionEnvironment, releaseWorkflowDirectory, releaseGradleCacheEntries } from './release-execution-environment.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const HEX = /^[a-f0-9]{64}$/;
@@ -392,6 +392,12 @@ export async function prepareWorkflow(requestFile, options = {}) {
         || resolved.GRADLE_USER_HOME !== path.join(quality, 'gradle-home')) fail('RELEASE_ENVIRONMENT_INVALID');
       return resolved;
     });
+    const resolveBinding = options.testOnlyPodmanBindingResolver ?? resolveCandidatePodmanBinding;
+    const podmanBindingSha256 = resolveBinding(root, env);
+    const verifyBinding = () => {
+      if (env.LEXIFLOW_RELEASE_ARM64_DOCKER_HOST !== request.endpoint
+        || resolveBinding(root, env) !== podmanBindingSha256) fail('PODMAN_BINDING_DRIFT');
+    };
     const gradleCacheEntries = releaseGradleCacheEntries(root, env.LEXIFLOW_RELEASE_GRADLE_CACHE);
     await timed('docker-engine-preflight', () => preflightDockerEngine({ endpoint: request.endpoint, baseImages, quality,
       dockerCommand: options.dockerCommand ?? runDocker }));
@@ -456,6 +462,7 @@ export async function prepareWorkflow(requestFile, options = {}) {
       dataset: { path: 'dataset.zip', ...dataset, releaseId: request.dataset.releaseId,
         preparationId: request.dataset.preparationId, ruleId: request.dataset.ruleId },
       notices: [...notices.entries()].map(([noticePath, summary]) => ({ path: noticePath, ...summary })) };
+    verifyBinding();
     const imageResult = await timed('image-build', () => buildImages({ repoRoot: root, artifactRoot, descriptor: imageDescriptor,
       outputParent: imageParent, endpoint: request.endpoint, platform: 'linux/arm64' }));
     const imageDirectory = imageResult.candidateDirectory;
@@ -497,7 +504,8 @@ export async function prepareWorkflow(requestFile, options = {}) {
     if ((await readBoundedJson(requestFile)).sha256 !== requestSha256) fail('REQUEST_CHANGED');
     const finalHostBinding = hostBindingResolver();
     if (JSON.stringify(finalHostBinding) !== JSON.stringify(initialHostBinding)) fail('HOST_BINDING_DRIFT');
-    const runtimeRequest = { target };
+    verifyBinding();
+    const runtimeRequest = { target, podmanBindingSha256 };
     const runtimeFile = path.join(quality, 'candidate-runtime-request.json');
     await writePrivate(runtimeFile, runtimeRequest);
     const runtimeSha256 = (await fileDigest(runtimeFile)).sha256;
@@ -533,7 +541,9 @@ async function resumePromotionCore({ submissionId, releaseTag, publish = false, 
       'runtimeRequestSha256', 'requestFile', 'target']) || handoff.schemaVersion !== 2 || !validHostBinding(handoff.hostBinding)
       || JSON.stringify(handoff.hostBinding) !== JSON.stringify(currentHostBinding)
       || handoff.root !== root || handoff.releaseTag !== releaseTag || handoff.runtimeRequestSha256 !== runtime.sha256
-      || JSON.stringify(runtime.value) !== JSON.stringify({ target: handoff.target }))
+      || !exact(runtime.value, ['target', 'podmanBindingSha256'])
+      || !HEX.test(runtime.value.podmanBindingSha256)
+      || JSON.stringify(runtime.value.target) !== JSON.stringify(handoff.target))
       fail('HANDOFF_DRIFT');
     const original = await readBoundedJson(handoff.requestFile);
     if (original.sha256 !== handoff.requestSha256 || original.value.releaseTag !== releaseTag) fail('HANDOFF_DRIFT');
@@ -547,6 +557,7 @@ async function resumePromotionCore({ submissionId, releaseTag, publish = false, 
     if (publish) args.push('--publish');
     if (confirmedRecovery) args.push('--confirmed-recovery');
     const env = environmentResolver({ root, purpose: 'promotion' });
+    if (env.LEXIFLOW_RELEASE_ARM64_DOCKER_HOST !== originalRequest.endpoint) fail('PODMAN_BINDING_DRIFT');
     if (publish) {
       if (!process.env.GITHUB_TOKEN || !process.env.LEXIFLOW_RELEASE_CONFIG_TOKEN) fail('PUBLISH_TOKEN_MISSING');
       env.GITHUB_TOKEN = process.env.GITHUB_TOKEN;

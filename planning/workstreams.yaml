@@ -631,6 +631,49 @@ workstreams:
         required_check_ids:
         - eng.repository.docs
         depends_on: []
+      - id: LF-TSK-QLT-2581
+        title: 正式候选验收锁定私有构建的隔离 Podman 引擎
+        priority: P1
+        task_version: 1
+        change_version: 1.0.0
+        task_source: planning/workstreams.yaml
+        requirement_ids: [LF-REQ-009]
+        estimated_minutes: 90
+        kind: implementation
+        lifecycle_state: READY
+        allowed_files:
+        - config/engineering/module-checks.yaml
+        - docs/scenarios/github-actions/first-release/preparation.md
+        - ops/podman/candidates/single-runtime-candidate.mjs
+        - ops/podman/tests/candidate-routing.test.mjs
+        - ops/podman/tests/candidate-runtime.test.mjs
+        - ops/release/host_resources/release_docker_preflight.py
+        - ops/release/tests/workflow.test.mjs
+        - ops/release/workflow/release-execution-environment.mjs
+        - ops/release/workflow/run-release-workflow.mjs
+        - planning/requirements.md
+        - planning/workstreams.yaml
+        - scripts/acceptance/task_definition/release_subject.py
+        - scripts/acceptance/task_definition/task_acceptance_plan.py
+        - scripts/acceptance/task_operations/evaluate_task_acceptance.py
+        - scripts/acceptance/task_operations/run_independent_task_validation.py
+        - scripts/checks/release/candidate/check_candidate_installation_lifecycle.py
+        - scripts/environment/configuration/verification_environment.py
+        - scripts/verification/execution/check_runner.py
+        - tests/delivery_gate/test_candidate.py
+        - tests/delivery_gate/test_release_subject.py
+        - tests/release/test_candidate_runtime_check.py
+        - tests/release/test_release_docker_preflight.py
+        forbidden_files: [secrets/**, .local/**, data/**, .env, backend/product/**, extension/**]
+        deliverable: 候选运行请求和引擎校验、合成双引擎回归及下一次发行操作说明。
+        acceptance_criteria:
+        - 准备、送验、验证、审查、裁决、消费和清理核对同一候选及引擎。保留原有冻结、独立性和只读边界。
+        - 拒绝缺证、端点别名、身份和存储漂移。坏镜像仅在目标引擎因预期原因拒绝时通过反例。
+        - 安装、中断重试及清理不操作日常实例，未知资源保留，清理不明不得通过。
+        acceptance_evidence: [合成双引擎命令及资源断言、请求摘要与漂移反例、开发报告和独立工程验收。]
+        validation_command: node --test ops/podman/tests/candidate-routing.test.mjs ops/podman/tests/candidate-runtime.test.mjs ops/release/tests/workflow.test.mjs
+        required_check_ids: [eng.release.docker-contract, eng.release.build, eng.release.python-tests, eng.delivery-gate.module-tests, eng.verification.module-tests, eng.repository.docs, eng.repository.planning]
+        depends_on: []
       - id: LF-TSK-QLT-2580
         title: 建立 PR 与主工单的创建及回读约定
         priority: P1

@@ -10,12 +10,12 @@ import { normalizeDarwinTempDirectory } from '../../release/workflow/release-exe
 const repo=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../../..');
 const cli=path.join(repo,'ops/podman/candidates/check-podman-candidate-lifecycle.mjs');
 const candidate={candidateDirectory:'/tmp/synthetic-release-candidate',candidateSha256:'a'.repeat(64)};
-const request={target:candidate};
+const request={target:candidate,podmanBindingSha256:'c'.repeat(64)};
 
-test('request contract is exact target-only and validates bounded absolute candidate identity',()=>{
+test('request contract is exact target and binding and validates bounded absolute candidate identity',()=>{
   assert.equal(validateCandidateRequest(request),true);
   for(const bad of [null,{}, {previous:candidate,target:candidate}, {...request,command:['podman','rm']},
-    {target:{...candidate,candidateDirectory:'relative'}},{target:{...candidate,candidateSha256:'bad'}},
+    {...request,target:{...candidate,candidateDirectory:'relative'}},{...request,target:{...candidate,candidateSha256:'bad'}},
     {target:candidate,status:'PASS'}]) assert.throws(()=>validateCandidateRequest(bad),/REQUEST_INVALID/);
 });
 
@@ -256,4 +256,25 @@ test('runtime entrypoint fixes the SQLite file, verifies before API, and refuses
   assert.ok(runtime.indexOf('--release-dataset initialize') < runtime.indexOf('SPRING_DATASOURCE_URL'));
   assert.match(runtime,/sqlite-file-missing/u);
   assert.match(runtime,/volume-unknown-content/u);
+});
+
+test('bad archive and unreachable registry need distinct verified rejection reasons', async () => {
+  for (const [name, next, reason] of [
+    ['invalidLoadFailure', 'invalidPullFailure', 'Error: unable to load image: payload does not match any of the supported image formats:\n * oci-archive: loading index: open /fixture/index.json: no such file or directory\n * docker-archive: loading tar component "manifest.json": file does not exist'],
+    ['invalidPullFailure', 'incompatibleVolume', 'Error: pinging container registry 127.0.0.1:65534: dial tcp 127.0.0.1:65534: connect: connection refused'],
+  ]) {
+    let reply = { ok: false, status: 125, stderr: reason };
+    const { execute } = await lifecycleFunction(name, next, {
+      path, Buffer, fs: { writeFileSync() {} }, cmd: () => reply,
+    });
+    assert.equal(execute('', 'token'), true);
+    for (const failure of [
+      { status: 125, stderr: 'Error: cannot connect to Podman socket' },
+      { status: 127 }, { status: 1 }, { status: null, signal: 'SIGTERM' },
+      { status: 125, error: { code: 'ETIMEDOUT' } }, { status: null, error: { code: 'ENOENT' } },
+    ]) {
+      reply = { ok: false, stderr: reason, ...failure };
+      assert.throws(() => execute('', 'token'), /UNPROVEN/);
+    }
+  }
 });

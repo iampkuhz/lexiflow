@@ -9,14 +9,15 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { resolveBuildIdentity, assertBuildIdentityMatches } from '../../release/integrity/source-build-identity.mjs';
 import { verifyReleaseCandidate } from '../../release/integrity/release-candidate-verifier.mjs';
-import { normalizeDarwinTempDirectory } from '../../release/workflow/release-execution-environment.mjs';
+import { normalizeDarwinTempDirectory, resolveCandidatePodmanBinding } from '../../release/workflow/release-execution-environment.mjs';
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const phaseIds = ['preflight','target-clean-init','target-repeat-run','target-restart','interrupted-init-retry','incompatible-volume-refusal','failure-exit','final-cleanup'];
 const ownerLabel = 'io.lexiflow.candidate-acceptance';
 const volumeProofs = new Map();
 const preferenceVolumes = new Map();
-let podmanSocket=null;
+let route=null;
+let active=false;
 let podmanTempDirectory=null;
 let podmanHome=null;
 const sha = value => crypto.createHash('sha256').update(value).digest('hex');
@@ -36,7 +37,13 @@ function derivePodmanContext() {
 function report() { return { schemaVersion:'lexiflow.candidate-runtime.v2', status:'FAIL', target:null, identity:{source:null}, phases:phaseIds.map(id=>({id,status:'NOT_RUN',facts:{}})), assertions:{}, cleanup:{status:'NOT_RUN',settled:false,ownedResourcesRemoved:false}, failure:null }; }
 function setPhase(out,id,status,facts={}) { const p=out.phases.find(x=>x.id===id); p.status=status; p.facts=facts; }
 function requestCheck(value) {
-  if (!exact(value,['target']) || !exact(value.target,['candidateDirectory','candidateSha256']) || !path.isAbsolute(value.target.candidateDirectory) || !/^[a-f0-9]{64}$/.test(value.target.candidateSha256)) fail('REQUEST_INVALID');
+  if (!exact(value,['target','podmanBindingSha256'])
+    || typeof value.podmanBindingSha256!=='string'||!/^[a-f0-9]{64}$/.test(value.podmanBindingSha256)
+    || !exact(value.target,['candidateDirectory','candidateSha256'])
+    || typeof value.target.candidateDirectory!=='string'||!path.isAbsolute(value.target.candidateDirectory)
+    || path.resolve(value.target.candidateDirectory)!==value.target.candidateDirectory
+    || /[\x00-\x1f\x7f]/.test(value.target.candidateDirectory)
+    || typeof value.target.candidateSha256!=='string'||!/^[a-f0-9]{64}$/.test(value.target.candidateSha256)) fail('REQUEST_INVALID');
 }
 export function validateCandidateRequest(value) { requestCheck(value); return true; }
 export function eligibleForPass(output) {
@@ -55,34 +62,61 @@ function privateRoot() {
   fs.mkdirSync(parent,{recursive:true,mode:0o700});
   const dir=fs.mkdtempSync(path.join(parent,`${crypto.randomBytes(16).toString('hex')}-`)); fs.chmodSync(dir,0o700); return dir;
 }
+function verifyRoute() {
+  if(!route)fail('PODMAN_ENDPOINT_UNPINNED',true);
+  try {
+    if(resolveCandidatePodmanBinding(repo,route.env)===route.digest)return;
+  } catch { /* 探测失败后，即使端点恢复也不能继续本次操作。 */ }
+  route=null;
+  fail('PODMAN_BINDING_DRIFT',true);
+}
 function cmd(logDir,label,args,{timeout=60_000}={}) {
-  const verifySocket=()=>{
-    if(label==='machine-inspect')return;
-    if(!podmanSocket)fail('PODMAN_ENDPOINT_UNPINNED',true);
-    let now;try{now=fs.statSync(podmanSocket.path);}catch{fail('PODMAN_ENDPOINT_CHANGED',true);}
-    if(!now.isSocket()||now.dev!==podmanSocket.dev||now.ino!==podmanSocket.ino)fail('PODMAN_ENDPOINT_CHANGED',true);
-  };
-  verifySocket();
-  if (!podmanTempDirectory) fail('PODMAN_TEMP_DIRECTORY_INVALID',true);
-  if (!podmanHome) fail('PODMAN_USER_HOME_INVALID',true);
-  const env={PATH:process.env.PATH||'',HOME:podmanHome,TMPDIR:podmanTempDirectory,LANG:'C',LC_ALL:'C'};
-  if(podmanSocket){env.CONTAINER_HOST=`unix://${podmanSocket.path}`;env.DOCKER_HOST=env.CONTAINER_HOST;}
-  const r=spawnSync('podman',args,{cwd:repo,encoding:'utf8',timeout,maxBuffer:1024*1024,env,stdio:['ignore','pipe','pipe']});
+  verifyRoute();
+  // 破坏性故障注入及 exec 按刚核对过归属的完整 ID 定位。
+  if(args[0]==='kill'||args[0]==='exec'){
+    const index=args[0]==='kill'?args.length-1:1;
+    const container=inspectContainer(logDir,args[index]);
+    assertOwned(container,route.token);
+    const id=container.Id||container.ID;
+    if(typeof id!=='string'||!/^[a-f0-9]{64}$/.test(id))fail('CONTAINER_ID_UNPROVEN');
+    args[index]=id;
+  }
+  if(args[0]==='run'){
+    for(const [index,flag] of args.entries()){
+      if(flag!=='--volume')continue;
+      const name=args[index+1].split(':')[0];
+      const current=inspectVolume(logDir,name);
+      const explicit=route.createdVolumes.get(name);
+      const auto=volumeProofs.get(name);
+      const expected=explicit||auto?.identity;
+      if(!expected){
+        if(!auto?.previousAbsent||current)fail('VOLUME_NAME_COLLISION',true);
+      } else {
+        if(explicit)assertOwned(current,route.token);
+        if(!current||JSON.stringify(volumeIdentity(current))!==JSON.stringify(expected))fail('VOLUME_IDENTITY_CHANGED');
+      }
+    }
+  }
+  const endpoint=route.env.LEXIFLOW_RELEASE_ARM64_DOCKER_HOST;
+  const env={PATH:route.env.PATH,HOME:podmanHome,TMPDIR:podmanTempDirectory,LANG:'C',LC_ALL:'C',
+    CONTAINER_HOST:endpoint,DOCKER_HOST:endpoint};
+  const r=spawnSync('podman',['--url',endpoint,...args],{cwd:repo,encoding:'utf8',timeout,maxBuffer:1024*1024,env,stdio:['ignore','pipe','pipe']});
+  verifyRoute();
   // 不保存任何命令输出，可能含本地路径或运行时秘密；只留退出事实。
   fs.appendFileSync(path.join(logDir,'commands.log'),`${label} ${r.status ?? 'null'} ${r.signal||''} ${r.error?.code||''}\n`,{mode:0o600});
-  verifySocket();
-  if(r.error||r.signal||r.status!==0) return {ok:false,status:r.status,signal:r.signal,stdout:r.stdout||'',stderr:r.stderr||'',error:r.error};
+  if(r.error||r.signal||!Number.isInteger(r.status))fail('PODMAN_COMMAND_UNAVAILABLE',true);
+  if(r.status!==0) return {ok:false,status:r.status,signal:r.signal,stdout:r.stdout||'',stderr:r.stderr||'',error:r.error};
   return {ok:true,status:r.status,stdout:r.stdout||'',stderr:r.stderr||''};
 }
 function json(logDir,label,args,opts) { const r=cmd(logDir,label,args,opts); if(!r.ok) fail(`${label.toUpperCase().replaceAll('-','_')}_FAILED`); try{return JSON.parse(r.stdout);}catch{fail('PODMAN_OUTPUT_INVALID');} }
 function freePort(port) { return new Promise((resolve,reject)=>{const s=net.createServer();s.once('error',reject);s.listen(port,'127.0.0.1',()=>s.close(resolve));}); }
 async function waitUntil(fn,timeout=180_000) { const until=Date.now()+timeout; while(Date.now()<until){const v=await fn();if(v)return v;await new Promise(r=>setTimeout(r,400));} return null; }
-function inspectContainer(logDir,name) { const exists=cmd(logDir,'container-exists',['container','exists',name],{allowFailure:true});if(!exists.ok){if(exists.status===1)return null;fail('CONTAINER_INSPECT_UNAVAILABLE',true);}const r=cmd(logDir,'inspect-container',['inspect',name],{allowFailure:true});if(!r.ok)fail('CONTAINER_INSPECT_UNAVAILABLE',true);try{const a=JSON.parse(r.stdout);return Array.isArray(a)&&a.length===1?a[0]:null;}catch{fail('CONTAINER_INSPECT_INVALID');} }
-function inspectVolume(logDir,name) { const rows=cmd(logDir,'volume-list-exact',['volume','ls','--filter',`name=^${name}$`,'--format','json'],{allowFailure:true});if(!rows.ok)fail('VOLUME_INSPECT_UNAVAILABLE',true);let listed;try{listed=JSON.parse(rows.stdout);}catch{fail('VOLUME_LIST_INVALID');}if(!Array.isArray(listed))fail('VOLUME_LIST_INVALID');const matches=listed.filter(v=>(v.Name||v.name)===name);if(matches.length>1)fail('VOLUME_NAME_AMBIGUOUS');if(!matches.length)return null;const r=cmd(logDir,'inspect-volume',['volume','inspect',name],{allowFailure:true});if(!r.ok)fail('VOLUME_INSPECT_UNAVAILABLE',true);try{const a=JSON.parse(r.stdout);return Array.isArray(a)&&a.length===1?a[0]:null;}catch{fail('VOLUME_INSPECT_INVALID');} }
+function inspectContainer(logDir,name) { const exists=cmd(logDir,'container-exists',['container','exists',name],{allowFailure:true});if(!exists.ok){if(exists.status===1)return null;fail('CONTAINER_INSPECT_UNAVAILABLE',true);}const r=cmd(logDir,'inspect-container',['inspect',name],{allowFailure:true});if(!r.ok)fail('CONTAINER_INSPECT_UNAVAILABLE',true);try{const a=JSON.parse(r.stdout);if(!Array.isArray(a)||a.length!==1||!a[0])fail('INSPECT_INVALID');return a[0];}catch{fail('CONTAINER_INSPECT_INVALID');} }
+function inspectVolume(logDir,name) { const rows=cmd(logDir,'volume-list-exact',['volume','ls','--filter',`name=^${name}$`,'--format','json'],{allowFailure:true});if(!rows.ok)fail('VOLUME_INSPECT_UNAVAILABLE',true);let listed;try{listed=JSON.parse(rows.stdout);}catch{fail('VOLUME_LIST_INVALID');}if(!Array.isArray(listed))fail('VOLUME_LIST_INVALID');const matches=listed.filter(v=>(v.Name||v.name)===name);if(matches.length>1)fail('VOLUME_NAME_AMBIGUOUS');if(!matches.length)return null;const r=cmd(logDir,'inspect-volume',['volume','inspect',name],{allowFailure:true});if(!r.ok)fail('VOLUME_INSPECT_UNAVAILABLE',true);try{const a=JSON.parse(r.stdout);if(!Array.isArray(a)||a.length!==1||!a[0])fail('INSPECT_INVALID');return a[0];}catch{fail('VOLUME_INSPECT_INVALID');} }
 function labelsOf(x) { return x?.Config?.Labels||x?.Labels||x?.labels||{}; }
 function owned(x,token) { return !!x && labelsOf(x)[ownerLabel]===token; }
 function assertOwned(x,token) { if(!owned(x,token)) fail('RESOURCE_OWNERSHIP_UNPROVEN'); }
-function createVolume(logDir,name,token) { const created=cmd(logDir,'volume-create',['volume','create','--label',`${ownerLabel}=${token}`,name]);if(!created.ok)fail('VOLUME_CREATE_FAILED');const v=inspectVolume(logDir,name);assertOwned(v,token); }
+function createVolume(logDir,name,token) { const created=cmd(logDir,'volume-create',['volume','create','--label',`${ownerLabel}=${token}`,name]);if(!created.ok)fail('VOLUME_CREATE_FAILED');const v=inspectVolume(logDir,name);assertOwned(v,token);route.createdVolumes.set(name,volumeIdentity(v)); }
 function volumeIdentity(v) { const value={name:v.Name||v.name,createdAt:v.CreatedAt||v.createdAt,mountpoint:v.Mountpoint||v.mountpoint,driver:v.Driver||v.driver};if(!value.name||!value.createdAt||!value.mountpoint||!value.driver)fail('VOLUME_IDENTITY_INCOMPLETE');return value; }
 function volumeAbsent(logDir,name) { if(inspectVolume(logDir,name))fail('VOLUME_NAME_COLLISION',true);if(!volumeProofs.has(name))volumeProofs.set(name,{previousAbsent:true,identity:null,containerId:null,markerHash:null}); }
 function containerAbsent(logDir,name) { if(inspectContainer(logDir,name))fail('CONTAINER_NAME_COLLISION',true); }
@@ -145,6 +179,8 @@ function removeContainer(logDir,name,token) {
 function removeVolume(logDir,name,token) {
   const v=inspectVolume(logDir,name);if(!v)return;
   const proof=volumeProofs.get(name);
+  const stored=route.createdVolumes.get(name);
+  if(stored&&JSON.stringify(volumeIdentity(v))!==JSON.stringify(stored))fail('VOLUME_IDENTITY_CHANGED');
   if(!owned(v,token)&&(!proof||!proof.previousAbsent||!proof.containerId||!proof.markerHash||JSON.stringify(volumeIdentity(v))!==JSON.stringify(proof.identity)))fail('VOLUME_OWNERSHIP_UNPROVEN');
   const r=cmd(logDir,'volume-remove',['volume','rm',name],{allowFailure:true});if(!r.ok)fail('VOLUME_CLEANUP_FAILED');
   if(inspectVolume(logDir,name))fail('VOLUME_CLEANUP_UNOBSERVED');
@@ -182,10 +218,14 @@ function loadImage(logDir,proof,candidateDirectory,token,loaded) {
   const before=cmd(logDir,'image-exists-before',['image','exists',image],{allowFailure:true});
   const existed=before.ok;
   if(!existed&&before.status!==1)fail('IMAGE_INSPECT_FAILED');
+  if(existed) {
+    const rows=json(logDir,'image-inspect-before',['image','inspect',image]);
+    if(!Array.isArray(rows)||rows.length!==1||!identityLabels(rows[0],proof.buildIdentity,image))fail('IMAGE_OWNERSHIP_UNPROVEN');
+  }
+  loaded.push({image,existed,identity:proof.buildIdentity});
   const archive=path.join(candidateDirectory,'payload',...artifact.path.split('/'));
   const loadedResult=cmd(logDir,'image-load',['load','-i',archive],{allowFailure:true,timeout:300_000});
   if(!loadedResult.ok)fail('IMAGE_LOAD_FAILED');
-  loaded.push({image,existed,identity:proof.buildIdentity});
   const rows=json(logDir,'image-inspect-after',['image','inspect',image]);
   if(!Array.isArray(rows)||rows.length!==1||!identityLabels(rows[0],proof.buildIdentity,image))fail('RUNTIME_IMAGE_IDENTITY_MISMATCH');
   return image;
@@ -232,7 +272,7 @@ async function reservePortFailure(logDir,image,token,volume,containers) {
     if(result.ok) { const exited=inspectContainer(logDir,name);if(exited?.State?.Status==='running')fail('PORT_CONFLICT_NOT_REJECTED'); }
     const c=inspectContainer(logDir,name);if(c)assertOwned(c,token);
     removeContainer(logDir,name,token);
-  } catch(error) { if(error.message==='PORT_CONFLICT_NOT_REJECTED')throw error; if(!active)fail('API_PORT_CONFLICT_PROBE_FAILED'); }
+  } catch(error) { if(!active)fail('API_PORT_CONFLICT_PROBE_FAILED'); throw error; }
   finally { if(active)await new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve())); }
   return true;
 }
@@ -245,13 +285,24 @@ function nameConflictFailure(logDir,name,image,token,containerNames) {
   const c=inspectContainer(logDir,name);assertOwned(c,token);return true;
 }
 function invalidLoadFailure(logDir,root) {
-  const file=path.join(root,'invalid-runtime-image.tar');fs.writeFileSync(file,'not a container archive',{flag:'wx',mode:0o600});
-  const r=cmd(logDir,'invalid-image-load',['load','-i',file],{allowFailure:true});if(r.ok)fail('IMAGE_LOAD_FAILURE_NOT_REJECTED');return true;
+  // 两个全零块构成空 tar，明确缺少镜像清单，避免客户端在请求前就因非 tar 输入退出。
+  const file=path.join(root,'invalid-runtime-image.tar');fs.writeFileSync(file,Buffer.alloc(1024),{flag:'wx',mode:0o600});
+  const r=cmd(logDir,'invalid-image-load',['load','-i',file],{allowFailure:true});if(r.ok)fail('IMAGE_LOAD_FAILURE_NOT_REJECTED');
+  if(r.status!==125||r.signal||r.error
+    ||!/^Error: (?:unable to load image: )?payload does not match any of the supported image formats:/m.test(r.stderr)
+    ||!/^\s*\* docker-archive: .*manifest\.json.*(?:does not exist|no such file)/im.test(r.stderr)
+    ||!/^\s*\* oci-archive: .*index\.json.*no such file/im.test(r.stderr)
+    ||/permission denied|operation not permitted|no space left|timed out/i.test(r.stderr))
+    fail('IMAGE_LOAD_REJECTION_UNPROVEN');
+  return true;
 }
 function invalidPullFailure(logDir,token) {
   const reference=`127.0.0.1:65534/lexiflow-acceptance/no-such-${token}:invalid`;
   const r=cmd(logDir,'invalid-image-pull',['pull','--retry=0',reference],{allowFailure:true,timeout:30_000});
   if(r.ok)fail('IMAGE_PULL_FAILURE_NOT_REJECTED');
+  if(r.status!==125||r.signal||r.error
+    ||!/^Error: .*pinging container registry 127\.0\.0\.1:65534: .*dial tcp 127\.0\.0\.1:65534: connect: connection refused$/m.test(r.stderr))
+    fail('IMAGE_PULL_REJECTION_UNPROVEN');
   return true;
 }
 async function incompatibleVolume(logDir,container,image,volume,token,identity,containers) {
@@ -268,7 +319,7 @@ async function incompatibleVolume(logDir,container,image,volume,token,identity,c
   const check=cmd(logDir,'unknown-volume-retained',['exec',container,'/bin/bash','-c','test -f /var/lib/lexiflow/unknown-state'],{allowFailure:true});
   if(!check.ok) {
     // The refused container may have exited before exec is available; mount with the same image to prove retention.
-    const probe=cmd(logDir,'unknown-volume-probe',['run','--image-volume=ignore','--rm','--entrypoint','/bin/bash','--volume',`${volume}:/var/lib/lexiflow`,image,'-c','test -f /var/lib/lexiflow/unknown-state'],{allowFailure:true});
+    const probe=cmd(logDir,'unknown-volume-probe',['run','--label',`${ownerLabel}=${token}`,'--image-volume=ignore','--rm','--entrypoint','/bin/bash','--volume',`${volume}:/var/lib/lexiflow`,image,'-c','test -f /var/lib/lexiflow/unknown-state'],{allowFailure:true});
     if(!probe.ok)fail('UNKNOWN_VOLUME_MUTATED');
   }
   return true;
@@ -336,7 +387,7 @@ async function faultSqliteDatabase(logDir,image,token,container,volume,container
 }
 async function runInner(request) {
   const out=report(), token=crypto.randomBytes(16).toString('hex'), containers=[], volumes=[], loaded=[];
-  volumeProofs.clear();preferenceVolumes.clear();podmanSocket=null;podmanTempDirectory=null;podmanHome=null;
+  volumeProofs.clear();preferenceVolumes.clear();route=null;podmanTempDirectory=null;podmanHome=null;
   let root=null, image=null, dataset=null, source=null, cleaned=false;
   const volume=(name)=>{volumes.push(name);return name;};
   try {
@@ -344,16 +395,10 @@ async function runInner(request) {
     const target=Object.freeze({candidateDirectory:path.resolve(request.target.candidateDirectory),candidateSha256:request.target.candidateSha256});
     if(process.platform!=='darwin'||process.arch!=='arm64')fail('HOST_UNSUPPORTED',true);
     const context=derivePodmanContext();podmanHome=context.home;podmanTempDirectory=context.temp;
+    route={token,createdVolumes:new Map(),digest:request.podmanBindingSha256,env:{PATH:process.env.PATH,
+      LEXIFLOW_RELEASE_ARM64_DOCKER_HOST:process.env.LEXIFLOW_RELEASE_ARM64_DOCKER_HOST}};
+    verifyRoute();
     root=privateRoot();
-    const machines=json(root,'machine-inspect',['machine','inspect']);
-    const machineRows=Array.isArray(machines)?machines:[machines];
-    const runningMachines=machineRows.filter(row=>['running','started'].includes(String(row?.State||row?.state||'').toLowerCase()));
-    if(runningMachines.length!==1)fail('PODMAN_MACHINE_UNAVAILABLE',true);
-    const socket=runningMachines[0]?.ConnectionInfo?.PodmanSocket?.Path||runningMachines[0]?.connectionInfo?.podmanSocket?.path;
-    if(typeof socket!=='string'||!path.isAbsolute(socket))fail('PODMAN_MACHINE_UNAVAILABLE',true);
-    let socketStat;try{socketStat=fs.statSync(socket);}catch{fail('PODMAN_MACHINE_UNAVAILABLE',true);}
-    if(!socketStat.isSocket())fail('PODMAN_MACHINE_UNAVAILABLE',true);
-    podmanSocket={path:socket,dev:socketStat.dev,ino:socketStat.ino};
     setPhase(out,'preflight','RUNNING');
     source=resolveBuildIdentity(repo);if(source.dirty)fail('SOURCE_DIRTY',true);
     let proof;try{proof=await verifyReleaseCandidate(target);}catch{fail('CANDIDATE_VERIFY_FAILED');}
@@ -395,10 +440,19 @@ async function runInner(request) {
     containerAbsent(root,ci);const start=containerRun(root,{name:ci,volume:vi,image,token});if(!start.ok)fail('INTERRUPT_INIT_START_FAILED');
     const observed=await waitUntil(()=>{const c=inspectContainer(root,ci);if(c?.State?.Status==='exited')return {container:c,marker:false};const m=cmd(root,'init-marker',['exec',ci,'/bin/bash','-c','test -f /var/lib/lexiflow/.lexiflow-initializing && test ! -f /var/lib/lexiflow/.lexiflow-ready'],{allowFailure:true});return m.ok?{container:c,marker:true}:null;},60_000);
     if(!observed||!observed.marker)fail('INITIALIZATION_INTERRUPTION_UNOBSERVED');
+    assertOwned(observed.container,token);
+    if(!observed.container.Mounts?.some(m=>m.Type==='volume'&&m.Name===vi&&m.Destination==='/var/lib/lexiflow'&&m.RW===true))
+      fail('VOLUME_MOUNT_UNPROVEN');
+    const interruptedVolume=volumeIdentity(inspectVolume(root,vi));
+    volumeProofs.get(vi).identity=interruptedVolume;
     const kill=cmd(root,'interrupt-init',['kill','--signal','KILL',ci],{allowFailure:true});if(!kill.ok)fail('INITIALIZATION_INTERRUPT_FAILED');
     const interrupted=await observeWait(root,ci);if(!interrupted||interrupted.State.ExitCode===0)fail('INITIALIZATION_INTERRUPT_NOT_RECORDED');
     removeContainer(root,ci,token);containers.splice(containers.indexOf(ci),1);
-    containerAbsent(root,ci);if(!inspectVolume(root,vi))fail('INTERRUPTED_VOLUME_MISSING');const retry=containerRun(root,{name:ci,volume:vi,image,token});if(!retry.ok)fail('INITIALIZATION_RETRY_START_FAILED');containers.push(ci);
+    containerAbsent(root,ci);
+    const retained=inspectVolume(root,vi);
+    if(!retained||JSON.stringify(volumeIdentity(retained))!==JSON.stringify(interruptedVolume))fail('INTERRUPTED_VOLUME_CHANGED');
+    containers.push(ci);
+    const retry=containerRun(root,{name:ci,volume:vi,image,token});if(!retry.ok)fail('INITIALIZATION_RETRY_START_FAILED');
     const retried=await awaitReady(root,ci,proof.buildIdentity,dataset);if(!retried||!validRuntimeState(retried,proof.buildIdentity,dataset))fail('INITIALIZATION_RETRY_NOT_READY');
     proveAutoVolume(root,ci,vi,token);
     setPhase(out,'interrupted-init-retry','PASS',{...runtimeFacts(retried,dataset),initInterrupted:true,firstRunNonzero:true,volumeRetained:true,retryReady:true,retryDatasetIdentity:true});
@@ -417,15 +471,23 @@ async function runInner(request) {
   } finally {
     try {
       if(root) {
+        verifyRoute();
         // Cleanup is strictly constrained to this invocation's names and verified owner labels.
         for(const name of [...new Set(containers)])removeContainer(root,name,token);
         for(const name of preferenceVolumes.keys())removeVolume(root,name,token);
         for(const name of [...new Set(volumes)])removeVolume(root,name,token);
         for(const item of loaded) if(!item.existed) {
+          const current=cmd(root,'cleanup-image-exists',['image','exists',item.image]);
+          if(current.status===1)continue;
+          if(!current.ok)fail('IMAGE_CLEANUP_UNOBSERVED');
           const rows=json(root,'cleanup-image-inspect',['image','inspect',item.image]);
           if(!Array.isArray(rows)||rows.length!==1||!identityLabels(rows[0],item.identity,item.image))fail('IMAGE_CLEANUP_OWNERSHIP_UNPROVEN');
           const rm=cmd(root,'cleanup-image',['rmi',item.image],{allowFailure:true});if(!rm.ok)fail('IMAGE_CLEANUP_FAILED');
+          if(cmd(root,'cleanup-image-absent',['image','exists',item.image]).status!==1)fail('IMAGE_CLEANUP_UNOBSERVED');
         }
+        const leftovers=json(root,'owned-containers',['ps','--all','--filter',`label=${ownerLabel}=${token}`,'--format','json']);
+        if(!Array.isArray(leftovers)||leftovers.length)fail('CONTAINER_CLEANUP_UNOBSERVED');
+        verifyRoute();
         cleaned=true;
       }
       out.cleanup={status:cleaned?'PASS':'BLOCKED',settled:cleaned,ownedResourcesRemoved:cleaned};
@@ -440,7 +502,12 @@ async function runInner(request) {
   }
   return out;
 }
-export async function runCandidateRuntime(request) { return runInner(request); }
+export async function runCandidateRuntime(request) {
+  if(active)fail('CANDIDATE_ALREADY_RUNNING',true);
+  active=true;
+  try { return await runInner(request); }
+  finally { active=false;route=null; }
+}
 export { phaseIds as REQUIRED_PHASE_IDS };
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
   let input='';for await(const part of process.stdin){input+=part;if(input.length>16_384){process.stdout.write(JSON.stringify({schemaVersion:'lexiflow.candidate-runtime.v2',status:'FAIL',failure:{code:'REQUEST_TOO_LARGE'}})+'\n');process.exit(0);}}

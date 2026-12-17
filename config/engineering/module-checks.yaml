@@ -742,6 +742,7 @@ checks:
   - scripts/agents/__init__.py
   - scripts/agents/work_packages/work_package_contract_checks.py
   - ops/dataset/tests/dataset-generation-identity.test.mjs
+  - ops/podman/tests/candidate-routing.test.mjs
   - ops/podman/tests/candidate-runtime.test.mjs
   - ops/podman/tests/candidate.test.mjs
   - ops/podman/tests/command-barrier.test.mjs
@@ -796,6 +797,7 @@ checks:
   - path: scripts/agents/__init__.py
   - path: scripts/agents/work_packages/work_package_contract_checks.py
   - path: ops/dataset/tests/dataset-generation-identity.test.mjs
+  - path: ops/podman/tests/candidate-routing.test.mjs
   - path: ops/podman/tests/candidate-runtime.test.mjs
   - path: ops/podman/tests/candidate.test.mjs
   - path: ops/podman/tests/command-barrier.test.mjs
@@ -1071,6 +1073,8 @@ checks:
   - git
   - podman
   - candidate-runtime-request
+  - release-arm64-docker-host
+  - python3
   input_paths:
   - .github/workflows/release.yml
   - contracts/versions.lock.json

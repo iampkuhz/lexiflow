@@ -508,6 +508,16 @@ def _evaluate_conditions(
                     _chain_proof,
                 )
 
+                subject = submission.get("release_subject")
+                if (
+                    not subject
+                    or str(_candidate_directory)
+                    != subject["target"]["candidate_directory"]
+                ):
+                    raise CheckError(
+                        "release-candidate-mismatch",
+                        "expected frozen release candidate",
+                    )
                 candidate_snapshot = _prove_candidate(
                     repo,
                     _chain_proof(

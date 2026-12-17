@@ -11,6 +11,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from scripts.acceptance.evidence.acceptance_record_store import RecordError, parse_json
+from ops.release.host_resources.release_docker_preflight import candidate_podman_binding
 from ops.release.host_resources.release_host_identity import (
     HostIdentityError,
     resolve_host_binding,
@@ -418,7 +419,15 @@ def read_release_subject(repo: Path, *, verify_identity: bool = True) -> dict[st
         raise RecordError(
             "release-runtime-invalid", "invalid runtime request"
         ) from None
-    if runtime != {"target": handoff["target"]}:
+    if (
+        not isinstance(runtime, dict)
+        or set(runtime) != {"target", "podmanBindingSha256"}
+        or runtime["target"] != handoff["target"]
+        or not isinstance(runtime["podmanBindingSha256"], str)
+        or not HEX.fullmatch(runtime["podmanBindingSha256"])
+        or os.environ.get("LEXIFLOW_CANDIDATE_RUNTIME_REQUEST")
+        != str(repo / runtime_locator)
+    ):
         raise RecordError("release-runtime-drift", "candidate target mismatch")
 
     request_path = handoff["requestFile"]
@@ -461,6 +470,17 @@ def read_release_subject(repo: Path, *, verify_identity: bool = True) -> dict[st
         or not request["endpoint"].startswith("unix:///")
     ):
         raise RecordError("release-request-drift", "request subject mismatch")
+    endpoint = os.environ.get("LEXIFLOW_RELEASE_ARM64_DOCKER_HOST")
+    try:
+        if endpoint != request["endpoint"] or (
+            candidate_podman_binding(endpoint) != runtime["podmanBindingSha256"]
+        ):
+            raise ValueError
+    except (ValueError, OSError):
+        raise RecordError(
+            "release-podman-binding-drift",
+            "candidate Podman binding unavailable or changed",
+        ) from None
     source_bindings = _validate_source_bindings(repo, request)
 
     candidates: dict[str, dict[str, Any]] = {}
