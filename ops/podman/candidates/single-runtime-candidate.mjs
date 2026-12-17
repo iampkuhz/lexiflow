@@ -347,20 +347,37 @@ function invalidLoadFailure(logDir,root) {
   // 两个全零块构成空 tar，明确缺少镜像清单，避免客户端在请求前就因非 tar 输入退出。
   const file=path.join(root,'invalid-runtime-image.tar');fs.writeFileSync(file,Buffer.alloc(1024),{flag:'wx',mode:0o600});
   const r=cmd(logDir,'invalid-image-load',['load','-i',file],{allowFailure:true});if(r.ok)fail('IMAGE_LOAD_FAILURE_NOT_REJECTED');
-  if(r.status!==125||r.signal||r.error
-    ||!/^Error: (?:unable to load image: )?payload does not match any of the supported image formats:/m.test(r.stderr)
-    ||!/^\s*\* docker-archive: .*manifest\.json.*(?:does not exist|no such file)/im.test(r.stderr)
-    ||!/^\s*\* oci-archive: .*index\.json.*no such file/im.test(r.stderr)
-    ||/permission denied|operation not permitted|no space left|timed out/i.test(r.stderr))
+  if(r.status!==125||r.signal||r.error||!isEmptyArchiveError(r.stderr))
     fail('IMAGE_LOAD_REJECTION_UNPROVEN');
   return true;
 }
+function isEmptyArchiveError(stderr) {
+  // 只接受已核实的两种完整报告。逐行搜索会漏掉同时发生的传输错误。
+  const lines=stderr.replace(/\n$/,'').split('\n');
+  if(!/^Error: (?:unable to load image: )?payload does not match any of the supported image formats:$/.test(lines[0]))
+    return false;
+  const docker=' * docker-archive: loading tar component "manifest.json": file does not exist';
+  if(lines.length===3)
+    return /^ \* oci-archive: loading index: open (?:\/[\w.-]+)+\/index\.json: no such file or directory$/.test(lines[1])
+      &&lines[2]===docker;
+  return lines.length===5
+    &&lines[1]===' * oci: open index.json: not a directory'
+    &&lines[2]===' * oci-archive: loading index: openat index.json: no such file or directory'
+    &&lines[3]===docker
+    &&/^ \* dir: reading version file "((?:\/[\w.-]+)+\/version)": open \1: not a directory$/.test(lines[4]);
+}
 function invalidPullFailure(logDir,token) {
-  const reference=`127.0.0.1:65534/lexiflow-acceptance/no-such-${token}:invalid`;
+  const registry='127.0.0.1:65534';
+  const repository=`${registry}/lexiflow-acceptance/no-such-${token}`;
+  const reference=`${repository}:invalid`;
   const r=cmd(logDir,'invalid-image-pull',['pull','--retry=0',reference],{allowFailure:true,timeout:30_000});
   if(r.ok)fail('IMAGE_PULL_FAILURE_NOT_REJECTED');
-  if(r.status!==125||r.signal||r.error
-    ||!/^Error: .*pinging container registry 127\.0\.0\.1:65534: .*dial tcp 127\.0\.0\.1:65534: connect: connection refused$/m.test(r.stderr))
+  const ping=`pinging container registry ${registry}: `;
+  const refused=`dial tcp ${registry}: connect: connection refused`;
+  const remote=`Error: unable to copy from source docker://${reference}: initializing source docker://${reference}: `
+    +`fetching manifest invalid in ${repository}: ${ping}Get "https://${registry}/v2/": ${refused}`;
+  const message=r.stderr.replace(/\n$/,'');
+  if(r.status!==125||r.signal||r.error||(message!==remote&&message!=='Error: '+ping+refused))
     fail('IMAGE_PULL_REJECTION_UNPROVEN');
   return true;
 }

@@ -139,12 +139,16 @@ function podman({images,containers,volumes}, state, args) {
     'io.lexiflow.build-id':identity.buildId,'io.lexiflow.source-sha256':identity.sourceSha256,'io.lexiflow.image-role':'runtime',
   }}]);
   if(op==='load'){
-    if(last.endsWith('invalid-runtime-image.tar'))return refusal(state.mode==='bad-load'?'connection refused':archiveError);
+    if(last.endsWith('invalid-runtime-image.tar'))return refusal(state.mode==='bad-load'?'connection refused':state.loadError??archiveError);
     images.push(image);
     if(state.mode==='drift')state.digest='f'.repeat(64);
     return ok();
   }
-  if(op==='pull')return state.mode==='timeout'?{status:null,error:{code:'ETIMEDOUT'}}:refusal(pullError);
+  if(op==='pull'){
+    if(state.mode==='timeout')return {status:null,error:{code:'ETIMEDOUT'}};
+    const [,token]=/^127\.0\.0\.1:65534\/lexiflow-acceptance\/no-such-([a-f0-9]{32}):invalid$/.exec(last);
+    return refusal((state.pullError??pullError).replaceAll('TOKEN',token));
+  }
   if(op==='rmi'){ if(state.mode!=='residue')images.splice(images.indexOf(last),1); return ok(); }
   if(op==='volume'){
     if(sub==='ls')return ok([...volumes.values()]);
@@ -369,6 +373,67 @@ for(const mode of ['late-kill','lost-marker','pending','changed-marker','wrong-e
     assert.equal(out.cleanup.settled,true);
     assert.deepEqual(f.isolated,f.initial);
   });
+
+// Podman 6.2.1 remote 的原始 stderr，仅替换临时目录和本次随机 token。
+const remoteArchive=[
+  'Error: unable to load image: payload does not match any of the supported image formats:',
+  ' * oci: open index.json: not a directory',
+  ' * oci-archive: loading index: openat index.json: no such file or directory',
+  ' * docker-archive: loading tar component "manifest.json": file does not exist',
+  ' * dir: reading version file "/TEMP/version": open /TEMP/version: not a directory',
+].join('\n')+'\n';
+const remotePull='Error: unable to copy from source docker://127.0.0.1:65534/lexiflow-acceptance/no-such-TOKEN:invalid: '+
+  'initializing source docker://127.0.0.1:65534/lexiflow-acceptance/no-such-TOKEN:invalid: '+
+  'fetching manifest invalid in 127.0.0.1:65534/lexiflow-acceptance/no-such-TOKEN: '+
+  'pinging container registry 127.0.0.1:65534: Get "https://127.0.0.1:65534/v2/": '+
+  'dial tcp 127.0.0.1:65534: connect: connection refused\n';
+
+test('two engines: complete Podman 6.2.1 image diagnostics prove both rejections',async t=>{
+  const f=await fixture(t);
+  Object.assign(f.state,{loadError:remoteArchive,pullError:remotePull});
+  for(const directory of ['/TEMP','/var/tmp/libpod-images-load.tar123456']){
+    f.state.loadError=remoteArchive.replaceAll('/TEMP',directory);
+    const out=await f.run();
+    assert.equal(out.status,'PASS',JSON.stringify(out.failure));
+    assert.equal(out.phases[0].facts.imageLoadFailureRejected,true);
+    assert.equal(out.phases[0].facts.imagePullFailureRejected,true);
+    assert.equal(out.cleanup.settled,true);
+    assert.deepEqual(f.isolated,f.initial);
+  }
+});
+
+const channel='Error: remote service unavailable';
+const timeout='Error: unable to connect to Podman socket: dial unix /synthetic/isolated.sock: i/o timeout';
+for(const [op,compact,full,altered] of [
+  ['load',archiveError,remoteArchive,{
+    index:archiveError.replace('index.json','index.json.bak'),
+    manifest:remoteArchive.replace('manifest.json','manifest.json.bak'),
+    directory:remoteArchive.replace('/TEMP','/OTHER'),
+    missing:remoteArchive.split('\n').slice(0,-2).join('\n'),
+    extra:remoteArchive.replace(' * docker-archive:',channel+'\n * docker-archive:'),
+  }],
+  ['pull',pullError,remotePull,{
+    port:pullError.replaceAll('65534','65533'),
+    reference:remotePull.replace('TOKEN','other'),
+    repository:remotePull.replace('TOKEN: pinging','other: pinging'),
+    url:remotePull.replace('65534/v2/','65533/v2/'),
+    inline:remotePull.replace('pinging',channel+': pinging'),
+  }],
+]){
+  for(const [reason,message] of Object.entries({
+    channel,timeout,mixed:compact+'\n'+channel+'\n',slow:compact+'\n'+timeout+'\n',
+    prefix:channel+'\n'+full,suffix:full+timeout+'\n',...altered,
+  }))test('reject unproven image '+op+': '+reason,async t=>{
+    const f=await fixture(t);
+    f.state[op+'Error']=message;
+    const out=await f.run();
+    assert.equal(out.status,'FAIL',JSON.stringify(out.failure));
+    assert.equal(out.failure.code,op==='load'?'IMAGE_LOAD_REJECTION_UNPROVEN':'IMAGE_PULL_REJECTION_UNPROVEN');
+    assert.deepEqual(f.state.events,[]);
+    assert.equal(out.cleanup.settled,true);
+    assert.deepEqual(f.isolated,f.initial);
+  });
+}
 
 test('two engines: invalid load reason and pull timeout fail with owned cleanup, then allow a clean retry',async t=>{
   const f=await fixture(t);
