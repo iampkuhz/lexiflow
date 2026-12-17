@@ -27,7 +27,7 @@ async function openManage(t,{preferencesAvailable=true,clock=false,lexiconTotal,
      publishedDataset:null,privateInput:"fixture-secret"};
   window.chrome={tabs:{async sendMessage(tab,message){s.calls.push({tab,...message});
     return s.videoAvailable&&tab===42&&message.pageKey==="receipt"
-     ? {ok:true,pageKey:"receipt",videoId:s.videoId,title:s.videoTitle,rows:s.videoRows??[
+     ? {ok:true,pageKey:s.videoPageKey??"receipt",videoId:s.videoId,title:s.videoTitle,rows:s.videoRows??[
         {english:"protect",chinese:"保护",frequencyRank:null,hintCount:3},
         {english:"tarnish",chinese:"失泽",frequencyRank:2902,hintCount:1}]}
      : {ok:false};
@@ -534,6 +534,53 @@ test('management shows the bound video and its counts, then clears stale source 
  assert.match(await page.locator("#current-video-status").textContent(),/原视频已切换或关闭/u);
 });
 
+test("bound video skips zero counts and stays refreshable when no hints remain",async t=>{
+ const page=await openManage(t,{hash:"#tab=42&page=receipt"});
+ const seen={english:"seen",chinese:"见过",frequencyRank:2200,hintCount:1};
+ const unseen={english:"unseen",chinese:"未见",frequencyRank:null,hintCount:0};
+ const twice={english:"twice",chinese:"两次",frequencyRank:3200,hintCount:2};
+ const setRows=rows=>page.evaluate(rows=>{window.__state.videoRows=rows;},rows);
+ const list=page.locator("#current-video-list");
+ const status=page.locator("#current-video-status");
+ const link=page.locator("#current-video-link");
+ const refresh=page.locator("#refresh-current-video");
+ await setRows([twice,unseen,seen]);
+ await page.click("#current-video-tab");
+ await link.waitFor({state:"visible"});
+ assert.deepEqual(await list.locator(".hint-word").allTextContents(),["twice","seen"]);
+ assert.deepEqual(await list.locator(".hint-count").allTextContents(),["2 次","1 次"]);
+ for(const rows of [[unseen],[]]){
+  await setRows(rows);
+  await refresh.click();
+  assert.equal(await list.locator(".hint-card").count(),0);
+  assert.equal(await status.textContent(),"这个视频还没有词汇提示。");
+  assert.equal(await link.getAttribute("href"),"https://www.youtube.com/watch?v=LfxE2ETest1");
+  assert.equal(await link.isVisible(),true);
+  assert.equal(await refresh.isEnabled(),true);
+  await setRows([seen]);
+  await refresh.click();
+  assert.equal(await status.textContent(),"");
+  assert.deepEqual(await list.locator(".hint-word").allTextContents(),["seen"]);
+  assert.deepEqual(await list.locator(".hint-count").allTextContents(),["1 次"]);
+ }
+});
+
+test("bound video rejects a mismatched key, invalid video or malformed row even alongside a positive count",async t=>{
+ const seen={english:"seen",chinese:"见过",frequencyRank:2200,hintCount:1};
+ for(const invalid of [{videoPageKey:"other"},{videoId:"bad"},{videoRows:[seen,{...seen,hintCount:-1}]}]){
+  const page=await openManage(t,{hash:"#tab=42&page=receipt"});
+  await page.click("#current-video-tab");
+  const link=page.locator("#current-video-link");
+  await link.waitFor({state:"visible"});
+  await page.evaluate(patch=>Object.assign(window.__state,patch),invalid);
+  await page.click("#refresh-current-video");
+  assert.equal(await page.locator("#refresh-current-video").isDisabled(),true);
+  assert.equal(await page.locator("#current-video-list .hint-card").count(),0);
+  assert.equal(await link.isHidden(),true);
+  assert.equal(await link.getAttribute("href"),null);
+ }
+});
+
 test("the video title replaces a plain URL when it arrives, without becoming markup",async t=>{
  const page=await openManage(t,{hash:"#tab=42&page=receipt"});
  const link=page.locator("#current-video-link");
@@ -630,7 +677,7 @@ test('real content retains only displayed hints after suppression and disabling,
   <div id="movie_player" class="html5-video-player" style="position:relative;width:700px;height:420px">
     <video></video>
     <div id="ytp-caption-window-container" style="position:absolute;bottom:40px;left:20px;font-size:24px">
-      <span class="ytp-caption-segment">A reliable result.</span>
+      <span class="ytp-caption-segment"></span>
     </div>
   </div>`}));
  await video.goto("https://lexiflow-watch.test/watch?v=LfxE2ETest1");
@@ -676,11 +723,19 @@ test('real content retains only displayed hints after suppression and disabling,
  await video.addScriptTag({path:resolve(dist,"youtube-bridge.js")});
  await video.addScriptTag({path:resolve(dist,"content.js")});
  const gloss=video.locator("#lexiflow-caption-overlay .gloss");
- await gloss.waitFor({state:"visible"});
- assert.deepEqual(await gloss.allTextContents(),["(可靠的)"]);
  const send=message=>video.evaluate(message=>window.__message(message),message);
  const {pageKey}=await send({type:"page-enhancement",action:"read"});
  const rows=async()=> (await send({type:"page-vocabulary",pageKey})).rows.map(row=>[row.english,row.hintCount]);
+ assert.deepEqual(await rows(),[]);
+ await video.evaluate(()=>window.__cue("A reliable result."));
+ await gloss.waitFor({state:"visible"});
+ assert.deepEqual(await gloss.allTextContents(),["(可靠的)"]);
+ assert.deepEqual(await rows(),[["reliable",1]]);
+ await video.evaluate(()=>{
+  document.querySelector("#movie_player").style.width="600px";
+  window.dispatchEvent(new Event("resize"));
+ });
+ assert.deepEqual(await gloss.allTextContents(),["(可靠的)"]);
  assert.deepEqual(await rows(),[["reliable",1]]);
  await video.getByRole("button",{name:/reliable.*不再提示/}).click();
  await gloss.waitFor({state:"detached"});
@@ -692,6 +747,7 @@ test('real content retains only displayed hints after suppression and disabling,
  assert.equal(off.pageKey,pageKey);
  await video.evaluate(()=>window.__cue("Another reliable result."));
  await video.locator("#lexiflow-caption-overlay .gloss").waitFor({state:"hidden"});
+ assert.deepEqual(await rows(),[["reliable",1]]);
 
  const page=await openManage(t,{hash:`#tab=42&page=${pageKey}`});
  await page.exposeFunction("__readVideo",(tab,message)=>tab===42?send(message):{ok:false});
