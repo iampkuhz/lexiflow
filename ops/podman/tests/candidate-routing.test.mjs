@@ -8,10 +8,44 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import child from 'node:child_process';
 import { registerHooks, syncBuiltinESMExports } from 'node:module';
-import { runCandidateRuntime } from '../candidates/check-podman-candidate-lifecycle.mjs';
 
 const target = { candidateDirectory: '/synthetic/candidate', candidateSha256: 'a'.repeat(64) };
 const endpointKey = 'LEXIFLOW_RELEASE_ARM64_DOCKER_HOST';
+
+const endpoint = 'unix:///synthetic/isolated.sock';
+const digest = 'b'.repeat(64);
+const image = 'sha256:' + 'c'.repeat(64);
+const identity = { dirty: false, softwareVersion: '1.2.3', sourceCommit: '1'.repeat(40),
+  buildId: '2'.repeat(64), sourceSha256: '3'.repeat(64) };
+const dataset = { releaseId: 'a', preparationId: 'b', ruleId: 'r', sqlVersion: 'v1', sha256: '4'.repeat(64) };
+const proof = { buildIdentity: identity, candidateSha256: target.candidateSha256, manifestSha256: '5'.repeat(64),
+  manifest: { artifacts: [{ role: 'extension', metadata: { expectedDataset: dataset } },
+    { role: 'dataset', sha256: dataset.sha256 },
+    { role: 'runtime-image', platform: 'linux/arm64', path: 'images/linux-arm64/runtime-image.tar', imageDigest: image }] } };
+const archiveError = 'Error: unable to load image: payload does not match any of the supported image formats:\n * oci-archive: loading index: open /fixture/index.json: no such file or directory\n * docker-archive: loading tar component "manifest.json": file does not exist';
+const pullError = 'Error: pinging container registry 127.0.0.1:65534: dial tcp 127.0.0.1:65534: connect: connection refused';
+const ok = (stdout = '') => ({ status: 0, stdout: typeof stdout === 'string' ? stdout : JSON.stringify(stdout) });
+const absent = { status: 1 };
+const refusal = stderr => ({ status: 125, stderr });
+
+// 合成宿主及制品只在这个测试进程替换，执行实际 Node 入口、控制流和私有命令环境。
+async function loadCandidateRuntime() {
+  const custom = registerHooks({
+    resolve(specifier, context, next) {
+      if (context.parentURL?.endsWith('/single-runtime-candidate.mjs')) {
+        const code = specifier.endsWith('/source-build-identity.mjs')
+          ? 'export const resolveBuildIdentity=()=>(' + JSON.stringify(identity) + '),assertBuildIdentityMatches=()=>{};'
+          : specifier.endsWith('/release-candidate-verifier.mjs')
+            ? 'export const verifyReleaseCandidate=async()=>(' + JSON.stringify(proof) + ');' : null;
+        if (code) return { shortCircuit: true, url: 'data:text/javascript,' + encodeURIComponent(code) };
+      }
+      return next(specifier, context);
+    },
+  });
+  try { return (await import('../candidates/check-podman-candidate-lifecycle.mjs')).runCandidateRuntime; }
+  finally { custom.deregister(); }
+}
+const runCandidateRuntime = await loadCandidateRuntime();
 
 test('an old target-only request cannot select the daily machine even with a configured socket', async t => {
   const calls = [];
@@ -39,41 +73,9 @@ test('an old target-only request cannot select the daily machine even with a con
   }
 });
 
-const endpoint = 'unix:///synthetic/isolated.sock';
-const digest = 'b'.repeat(64);
-const image = 'sha256:' + 'c'.repeat(64);
-const identity = { dirty: false, softwareVersion: '1.2.3', sourceCommit: '1'.repeat(40),
-  buildId: '2'.repeat(64), sourceSha256: '3'.repeat(64) };
-const dataset = { releaseId: 'a', preparationId: 'b', ruleId: 'r', sqlVersion: 'v1', sha256: '4'.repeat(64) };
-const proof = { buildIdentity: identity, candidateSha256: target.candidateSha256, manifestSha256: '5'.repeat(64),
-  manifest: { artifacts: [{ role: 'extension', metadata: { expectedDataset: dataset } },
-    { role: 'dataset', sha256: dataset.sha256 },
-    { role: 'runtime-image', platform: 'linux/arm64', path: 'images/linux-arm64/runtime-image.tar', imageDigest: image }] } };
-const archiveError = 'Error: unable to load image: payload does not match any of the supported image formats:\n * oci-archive: loading index: open /fixture/index.json: no such file or directory\n * docker-archive: loading tar component "manifest.json": file does not exist';
-const pullError = 'Error: pinging container registry 127.0.0.1:65534: dial tcp 127.0.0.1:65534: connect: connection refused';
-const ok = (stdout = '') => ({ status: 0, stdout: typeof stdout === 'string' ? stdout : JSON.stringify(stdout) });
-const absent = { status: 1 };
-const refusal = stderr => ({ status: 125, stderr });
-
-// 合成宿主及制品只在这个测试进程替换，执行实际 Node 入口、控制流和私有命令环境。
 async function fixture(t) {
   const temp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'lf-route-')));
   fs.chmodSync(temp, 0o700);
-  const custom = registerHooks({
-    resolve(specifier, context, next) {
-      if (context.parentURL?.includes('/single-runtime-candidate.mjs?')) {
-        const code = specifier.endsWith('/source-build-identity.mjs')
-          ? 'export const resolveBuildIdentity=()=>(' + JSON.stringify(identity) + '),assertBuildIdentityMatches=()=>{};'
-          : specifier.endsWith('/release-candidate-verifier.mjs')
-            ? 'export const verifyReleaseCandidate=async()=>(' + JSON.stringify(proof) + ');' : null;
-        if (code) return { shortCircuit: true, url: 'data:text/javascript,' + encodeURIComponent(code) };
-      }
-      return next(specifier, context);
-    },
-  });
-  let run;
-  try { run = (await import('../candidates/single-runtime-candidate.mjs?synthetic')).runCandidateRuntime; }
-  finally { custom.deregister(); }
   const props = ['platform','arch'].map(key => Object.getOwnPropertyDescriptor(process,key));
   const keys = [endpointKey, 'CONTAINER_HOST', 'DOCKER_HOST'];
   const previous = keys.map(key => process.env[key]);
@@ -117,7 +119,7 @@ async function fixture(t) {
     return podman(isolated,state,args.slice(2));
   });
   syncBuiltinESMExports();
-  return { state, isolated, initial: initial.isolated, calls, run:()=>run({target,podmanBindingSha256:digest}) };
+  return { state, isolated, initial: initial.isolated, calls, run:()=>runCandidateRuntime({target,podmanBindingSha256:digest}) };
 }
 
 function podman({images,containers,volumes}, state, args) {

@@ -644,6 +644,7 @@ workstreams:
         allowed_files:
         - config/engineering/module-checks.yaml
         - docs/scenarios/github-actions/first-release/preparation.md
+        - ops/docker/tests/test_module_check_adapter.py
         - ops/podman/candidates/single-runtime-candidate.mjs
         - ops/podman/tests/candidate-routing.test.mjs
         - ops/podman/tests/candidate-runtime.test.mjs
