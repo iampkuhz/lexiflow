@@ -649,6 +649,7 @@ workstreams:
         - ops/podman/tests/candidate-routing.test.mjs
         - ops/podman/tests/candidate-runtime.test.mjs
         - ops/release/host_resources/release_docker_preflight.py
+        - ops/release/tests/candidate-proof.test.mjs
         - ops/release/tests/workflow.test.mjs
         - ops/release/workflow/release-execution-environment.mjs
         - ops/release/workflow/run-release-workflow.mjs

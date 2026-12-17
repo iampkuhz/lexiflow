@@ -85,20 +85,21 @@ test('real Python candidate consumer crosses bounded process boundary to real fi
 from pathlib import Path
 from unittest.mock import patch
 import scripts.acceptance.evidence.verify_candidate_acceptance_evidence as consumer
-root, candidate, target_json = sys.argv[1:]
+root, candidate, target_json, subject_json = sys.argv[1:]
 target = json.loads(target_json)
 consumer.__file__ = str(Path(root) / 'ops/release/integrity/consumer-anchor.py')
 proof = {'target': target}
 with patch.object(consumer, '_extract', return_value=(proof, b'{}', {})):
     try:
-        value, _, _ = consumer._prove_candidate(Path(root), {}, Path(candidate))
+        value, _, _ = consumer._prove_candidate(Path(root), {}, Path(candidate), json.loads(subject_json))
         print(json.dumps({'result': 'PASS', 'node': value['target']}))
     except consumer.CandidateProofError as error:
         print(json.dumps({'result': 'REJECTED', 'reason': str(error),
                           'processReason': getattr(error.__context__, 'reason', None)}))
 `;
-    const invoke = (target) => spawnSync('python3', ['-c', python,
-      f.root, f.candidateDirectory, JSON.stringify(target)], {
+    const subject = { target: { candidate_directory: f.candidateDirectory } };
+    const invoke = (target, frozen = subject) => spawnSync('python3', ['-c', python,
+      f.root, f.candidateDirectory, JSON.stringify(target), JSON.stringify(frozen)], {
       encoding: 'utf8', env: { ...process.env, PYTHONPATH: repoRootForTest() }, timeout: 65000
     });
     const correct = { candidateSha256: f.input.candidateSha256,
@@ -106,6 +107,9 @@ with patch.object(consumer, '_extract', return_value=(proof, b'{}', {})):
     const positive = invoke(correct);
     assert.equal(positive.status, 0, `exit=${positive.status}\nstdout=${positive.stdout}\nstderr=${positive.stderr}`);
     assert.equal(JSON.parse(positive.stdout).result, 'PASS', positive.stdout);
+    const missing = invoke(correct, null);
+    assert.equal(missing.status, 0, missing.stderr);
+    assert.equal(JSON.parse(missing.stdout).reason, 'release-candidate-mismatch');
     for (const mutated of [
       { candidateSha256: '0'.repeat(64), manifestSha256: correct.manifestSha256,
         buildIdentity: correct.buildIdentity },
